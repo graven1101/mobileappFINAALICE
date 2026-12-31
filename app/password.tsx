@@ -1,111 +1,182 @@
-import { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, SafeAreaView, Alert } from "react-native";
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { Feather } from "@expo/vector-icons";
+import { useTheme } from "../context/ThemeContext";
+import { Fonts } from "../constants/theme";
 
-export default function ChangePassword() {
+export default function ChangePasswordScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
   const [newPassword, setNewPassword] = useState("");
   const [verifyPassword, setVerifyPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
 
-  const validatePassword = (password: string) => {
-    const hasMinLength = password.length >= 8;
-    const hasNumber = /\d/.test(password);
-    const hasUppercase = /[A-Z]/.test(password);
-    const hasLowercase = /[a-z]/.test(password);
+  const checks = [
+    { label: "At least 8 characters", ok: newPassword.length >= 8 },
+    { label: "Contains a number", ok: /\d/.test(newPassword) },
+    { label: "Contains an uppercase letter", ok: /[A-Z]/.test(newPassword) },
+    { label: "Contains a lowercase letter", ok: /[a-z]/.test(newPassword) },
+    { label: "Passwords match", ok: newPassword.length > 0 && newPassword === verifyPassword },
+  ];
 
-    return hasMinLength && hasNumber && hasUppercase && hasLowercase;
-  };
+  const allValid = checks.every((c) => c.ok);
 
-  const handleChangePassword = () => {
-    if (!newPassword || !verifyPassword) {
-      Alert.alert("Error", "Please fill in all fields");
+  const handleSave = () => {
+    if (!allValid) {
+      setErrorMsg("Please meet all password requirements below.");
+      setSuccessMsg("");
       return;
     }
-
-    if (!validatePassword(newPassword)) {
-      Alert.alert(
-        "Invalid Password",
-        "Your password must be at least 8 characters, include a number, an uppercase letter, and a lowercase letter."
-      );
-      return;
-    }
-
-    if (newPassword !== verifyPassword) {
-      Alert.alert("Error", "Passwords do not match");
-      return;
-    }
-
-    Alert.alert("Success", "Password changed successfully");
-    router.back();
+    setErrorMsg("");
+    setSuccessMsg("Password updated successfully.");
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
-      <View style={{ flex: 1, padding: 16 }}>
-        {/* Header */}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: 24,
-          }}
-        >
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={{ fontSize: 16, color: "#007AFF" }}>Cancel</Text>
-          </TouchableOpacity>
-          <Text style={{ fontSize: 18, fontWeight: "600" }}>Change Password</Text>
-          <TouchableOpacity onPress={handleChangePassword}>
-            <Text style={{ fontSize: 16, color: "#007AFF", fontWeight: "600" }}>Change</Text>
-          </TouchableOpacity>
-        </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top", "bottom"]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+              <Feather name="arrow-left" size={20} color={theme.text} />
+            </TouchableOpacity>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>Change Password</Text>
+            <View style={{ width: 40 }} />
+          </View>
 
-        {/* New Password Field */}
-        <View style={{ marginBottom: 20 }}>
-          <Text style={{ fontSize: 14, color: "#666", marginBottom: 8 }}>New</Text>
-          <TextInput
-            placeholder="Enter new password"
-            secureTextEntry
-            value={newPassword}
-            onChangeText={setNewPassword}
-            style={{
-              borderWidth: 1,
-              borderColor: "#E8E8E8",
-              borderRadius: 8,
-              padding: 12,
-              fontSize: 16,
-              backgroundColor: "#f9f9f9",
-            }}
-          />
-        </View>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+            ]}
+          >
+            <Text style={[styles.label, { color: theme.subtext }]}>NEW PASSWORD</Text>
+            <TextInput
+              style={[
+                styles.input,
+                { backgroundColor: theme.canvasDeep, borderColor: theme.borderStrong, color: theme.text },
+              ]}
+              placeholder="Enter new password"
+              placeholderTextColor={theme.muted}
+              secureTextEntry
+              value={newPassword}
+              onChangeText={setNewPassword}
+            />
 
-        {/* Verify Password Field */}
-        <View style={{ marginBottom: 20 }}>
-          <Text style={{ fontSize: 14, color: "#666", marginBottom: 8 }}>Verify</Text>
-          <TextInput
-            placeholder="Confirm new password"
-            secureTextEntry
-            value={verifyPassword}
-            onChangeText={setVerifyPassword}
-            style={{
-              borderWidth: 1,
-              borderColor: "#E8E8E8",
-              borderRadius: 8,
-              padding: 12,
-              fontSize: 16,
-              backgroundColor: "#f9f9f9",
-            }}
-          />
-        </View>
+            <Text style={[styles.label, { color: theme.subtext }]}>CONFIRM PASSWORD</Text>
+            <TextInput
+              style={[
+                styles.input,
+                { backgroundColor: theme.canvasDeep, borderColor: theme.borderStrong, color: theme.text },
+              ]}
+              placeholder="Repeat new password"
+              placeholderTextColor={theme.muted}
+              secureTextEntry
+              value={verifyPassword}
+              onChangeText={setVerifyPassword}
+            />
 
-        {/* Password Requirements */}
-        <View style={{ backgroundColor: "#F5F5F5", borderRadius: 8, padding: 12 }}>
-          <Text style={{ fontSize: 12, color: "#999", lineHeight: 18 }}>
-            Your password must be at least 8 characters, include a number, an uppercase letter,
-            and a lowercase letter.
-          </Text>
-        </View>
-      </View>
+            <View style={styles.checksList}>
+              {checks.map((c) => (
+                <View key={c.label} style={styles.checkRow}>
+                  <Feather
+                    name={c.ok ? "check-circle" : "circle"}
+                    size={15}
+                    color={c.ok ? theme.accent : theme.muted}
+                  />
+                  <Text
+                    style={[
+                      styles.checkText,
+                      { color: c.ok ? theme.textSecondary : theme.muted },
+                    ]}
+                  >
+                    {c.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {!!errorMsg && (
+              <Text style={[styles.errorText, { color: theme.dangerText }]}>{errorMsg}</Text>
+            )}
+            {!!successMsg && (
+              <Text style={[styles.successText, { color: theme.accent }]}>{successMsg}</Text>
+            )}
+
+            <TouchableOpacity
+              onPress={handleSave}
+              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+            >
+              <Text style={[styles.primaryBtnText, { color: theme.accentInk }]}>
+                UPDATE PASSWORD
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  flex: { flex: 1 },
+  content: {
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 20,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: { fontSize: 19, fontWeight: "800" },
+  card: { borderRadius: 22, borderWidth: 1, padding: 20 },
+  label: { fontFamily: Fonts.mono, fontSize: 10.5, letterSpacing: 1.3, marginBottom: 6 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    marginBottom: 14,
+  },
+  checksList: { gap: 9, marginVertical: 10 },
+  checkRow: { flexDirection: "row", alignItems: "center", gap: 9 },
+  checkText: { fontSize: 13 },
+  errorText: { fontSize: 12.5, marginTop: 8 },
+  successText: { fontFamily: Fonts.mono, fontSize: 12, marginTop: 8 },
+  primaryBtn: {
+    borderRadius: 999,
+    paddingVertical: 15,
+    alignItems: "center",
+    marginTop: 16,
+  },
+  primaryBtnText: { fontFamily: Fonts.mono, fontSize: 12.5, fontWeight: "700", letterSpacing: 1.4 },
+});

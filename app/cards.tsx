@@ -1,929 +1,577 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
+  Modal,
+  Pressable,
   ScrollView,
-  Animated,
-  Switch,
-  TextInput,
   StyleSheet,
-  Dimensions,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
 import NavBar from "../components/NavBar";
+import { useTheme } from "../context/ThemeContext";
+import { BankCard, formatPeso, useFinance } from "../context/FinanceContext";
+import { Fonts } from "../constants/theme";
 
-const ManageCards = () => {
-  const [cards, setCards] = useState([
-    {
-      id: 1,
-      cardName: "Primary Card",
-      cardType: "Visa",
-      lastFour: "4242",
-      expiryDate: "12/26",
-      balance: 25000,
-      limit: 50000,
-      status: "active",
-      color: "#5856D6",
-    },
-    {
-      id: 2,
-      cardName: "Savings Card",
-      cardType: "Mastercard",
-      lastFour: "5555",
-      expiryDate: "08/27",
-      balance: 45000,
-      limit: 50000,
-      status: "active",
-      color: "#FF6B6B",
-    },
-    {
-      id: 3,
-      cardName: "Travel Card",
-      cardType: "American Express",
-      lastFour: "3782",
-      expiryDate: "03/28",
-      balance: 12000,
-      limit: 30000,
-      status: "active",
-      color: "#4ECDC4",
-    },
-  ]);
+const CARD_TYPES: BankCard["cardType"][] = ["Visa", "Mastercard", "American Express"];
 
-  const [settings, setSettings] = useState({
-    contactlessPayment: true,
-    onlineShopping: true,
-    internationalTransactions: false,
-  });
-
-  const [newCard, setNewCard] = useState({
-    cardName: "",
-    cardType: "Visa",
-    lastFour: "",
-    expiryDate: "",
-    limit: "",
-  });
+export default function CardsScreen() {
+  const { theme } = useTheme();
+  const { cards, addCard, toggleCardStatus, cardControls, toggleCardControl } = useFinance();
 
   const [showAddModal, setShowAddModal] = useState(false);
-  const slideAnim = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const [cardName, setCardName] = useState("");
+  const [cardType, setCardType] = useState<BankCard["cardType"]>("Visa");
+  const [lastFour, setLastFour] = useState("");
+  const [expiryDate, setExpiryDate] = useState("");
+  const [limitInput, setLimitInput] = useState("");
+  const [errorText, setErrorText] = useState("");
 
-  // Animation for cards
-  const cardAnimations = useRef(
-    cards.map(() => new Animated.Value(0))
-  ).current;
-
-  useEffect(() => {
-    Animated.stagger(
-      100,
-      cardAnimations.map((animation) =>
-        Animated.timing(animation, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        })
-      )
-    ).start();
-  }, [cards, cardAnimations]);
-
-  const toggleAddModal = () => {
-    if (!showAddModal) {
-      setShowAddModal(true);
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start(() => setShowAddModal(false));
+  const handleAddCard = () => {
+    const parsedLimit = Number(limitInput.replace(/[^0-9.]/g, ""));
+    if (!cardName.trim() || lastFour.trim().length !== 4 || !expiryDate.trim() || !parsedLimit) {
+      setErrorText("Fill in card name, 4-digit ending, expiry (MM/YY), and limit.");
+      return;
     }
+    addCard({
+      cardName: cardName.trim(),
+      cardType,
+      lastFour: lastFour.trim(),
+      expiryDate: expiryDate.trim(),
+      limit: Math.round(parsedLimit),
+    });
+    setCardName("");
+    setLastFour("");
+    setExpiryDate("");
+    setLimitInput("");
+    setErrorText("");
+    setShowAddModal(false);
   };
 
-  const addNewCard = () => {
-    if (newCard.cardName && newCard.lastFour && newCard.expiryDate && newCard.limit) {
-      const colors = ["#5856D6", "#FF6B6B", "#4ECDC4", "#FFD93D", "#A569BD"];
-      setCards([
-        ...cards,
-        {
-          id: cards.length + 1,
-          cardName: newCard.cardName,
-          cardType: newCard.cardType,
-          lastFour: newCard.lastFour,
-          expiryDate: newCard.expiryDate,
-          balance: 0,
-          limit: parseInt(newCard.limit),
-          status: "active",
-          color: colors[cards.length % colors.length],
-        },
-      ]);
-      setNewCard({
-        cardName: "",
-        cardType: "Visa",
-        lastFour: "",
-        expiryDate: "",
-        limit: "",
-      });
-      toggleAddModal();
+  const getCardStyle = (variant: BankCard["variant"]) => {
+    if (variant === "visa") {
+      return { bg: theme.cardVisaBg, border: "rgba(168, 255, 90, 0.45)", label: "#a8ff5a" };
     }
-  };
-
-  const deleteCard = (id) => {
-    setCards(cards.filter((c) => c.id !== id));
-  };
-
-  const toggleCardStatus = (id) => {
-    setCards(
-      cards.map((c) =>
-        c.id === id
-          ? { ...c, status: c.status === "active" ? "frozen" : "active" }
-          : c
-      )
-    );
-  };
-
-  const renderCard = (card, index) => {
-    const utilization = (card.balance / card.limit) * 100;
-
-    return (
-      <Animated.View
-        key={card.id}
-        style={[
-          styles.cardWrapper,
-          {
-            opacity: cardAnimations[index],
-            transform: [
-              {
-                translateY: cardAnimations[index].interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [50, 0],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        {/* Credit Card Visual */}
-        <View
-          style={[
-            styles.creditCard,
-            { backgroundColor: card.color },
-            card.status === "frozen" && { opacity: 0.5 },
-          ]}
-        >
-          <View style={styles.cardTop}>
-            <Text style={styles.cardTypeText}>
-              {card.cardType === "Visa"
-                ? "💳"
-                : card.cardType === "Mastercard"
-                ? "💳"
-                : "💎"}
-            </Text>
-            <View style={styles.cardBrand}>
-              <Text style={styles.brandText}>{card.cardType}</Text>
-              {card.status === "frozen" && (
-                <Text style={styles.frozenBadge}>❄️ FROZEN</Text>
-              )}
-            </View>
-          </View>
-
-          <View style={styles.cardMiddle}>
-            <Text style={styles.cardholderName}>{card.cardName}</Text>
-          </View>
-
-          <View style={styles.cardBottom}>
-            <View>
-              <Text style={styles.cardLabel}>CARD NUMBER</Text>
-              <Text style={styles.cardNumber}>•••• •••• •••• {card.lastFour}</Text>
-            </View>
-            <View style={styles.cardExpiryContainer}>
-              <Text style={styles.cardLabel}>EXPIRES</Text>
-              <Text style={styles.cardExpiry}>{card.expiryDate}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Card Details */}
-        <View style={styles.cardDetails}>
-          <View style={styles.detailRow}>
-            <View>
-              <Text style={styles.detailLabel}>Available Balance</Text>
-              <Text style={styles.detailValue}>
-                ₽{(card.limit - card.balance).toLocaleString()}
-              </Text>
-            </View>
-            <View style={styles.dividerVertical} />
-            <View>
-              <Text style={styles.detailLabel}>Card Limit</Text>
-              <Text style={styles.detailValue}>₽{card.limit.toLocaleString()}</Text>
-            </View>
-          </View>
-
-          <View style={styles.utilizationSection}>
-            <View style={styles.utilizationHeader}>
-              <Text style={styles.utilizationLabel}>Card Utilization</Text>
-              <Text style={styles.utilizationPercent}>{Math.round(utilization)}%</Text>
-            </View>
-            <View style={styles.utilizationBar}>
-              <Animated.View
-                style={[
-                  styles.utilizationFill,
-                  {
-                    width: `${utilization}%`,
-                    backgroundColor:
-                      utilization > 80 ? "#E74C3C" : utilization > 50 ? "#FFD93D" : "#6BCB77",
-                  },
-                ]}
-              />
-            </View>
-          </View>
-
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={[styles.actionBtn, { borderColor: card.color }]}
-            >
-              <Text style={[styles.actionBtnText, { color: card.color }]}>
-                💳 View Details
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => toggleCardStatus(card.id)}
-            >
-              <Text style={styles.actionBtnText}>
-                {card.status === "active" ? "❄️ Freeze" : "🔓 Unfreeze"}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => deleteCard(card.id)}
-            >
-              <Text style={styles.actionBtnText}>🗑️ Remove</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Animated.View>
-    );
+    if (variant === "mastercard") {
+      return { bg: theme.cardMcBg, border: "rgba(122, 198, 255, 0.34)", label: "#ff9e9e" };
+    }
+    return { bg: theme.cardAmexBg, border: "rgba(122, 198, 255, 0.38)", label: "#7ac6ff" };
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top"]}>
       <ScrollView
-        style={styles.scrollView}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Manage Your Cards</Text>
-          <Text style={styles.headerSubtitle}>
-            View and manage all your payment cards
-          </Text>
+          <View>
+            <Text style={[styles.eyebrow, { color: theme.accent }]}>CARDS</Text>
+            <Text style={[styles.title, { color: theme.text }]}>Manage Cards</Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setShowAddModal(true)}
+            activeOpacity={0.85}
+            style={[styles.addBtn, { backgroundColor: theme.accent }]}
+          >
+            <Feather name="plus" size={15} color={theme.accentInk} />
+            <Text style={[styles.addBtnText, { color: theme.accentInk }]}>Add</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Stats */}
-        <View style={styles.statsContainer}>
-          <View style={[styles.statCard, { backgroundColor: "#E8F5FF" }]}>
-            <Text style={styles.statEmoji}>💳</Text>
-            <Text style={styles.statValue}>{cards.length}</Text>
-            <Text style={styles.statLabel}>Active Cards</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#FFF4E6" }]}>
-            <Text style={styles.statEmoji}>💰</Text>
-            <Text style={styles.statValue}>
-              ₽{cards.reduce((sum, c) => sum + c.balance, 0).toLocaleString()}
-            </Text>
-            <Text style={styles.statLabel}>Total Balance</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#E6F7F0" }]}>
-            <Text style={styles.statEmoji}>📊</Text>
-            <Text style={styles.statValue}>
-              {Math.round(
-                (cards.reduce((sum, c) => sum + c.balance, 0) /
-                  cards.reduce((sum, c) => sum + c.limit, 0)) *
-                  100
-              )}
-              %
-            </Text>
-            <Text style={styles.statLabel}>Avg. Utilization</Text>
-          </View>
-        </View>
+        {/* Styled Cards Stack */}
+        <View style={styles.cardStack}>
+          {cards.map((card) => {
+            const palette = getCardStyle(card.variant);
+            const usagePct = Math.min(100, Math.round((card.balance / Math.max(1, card.limit)) * 100));
+            const isFrozen = card.status === "frozen";
 
-        {/* Cards Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Cards</Text>
-          <View style={styles.cardsContainer}>
-            {cards.map((card, index) => renderCard(card, index))}
-          </View>
-        </View>
+            return (
+              <View
+                key={card.id}
+                style={[
+                  styles.bankCard,
+                  {
+                    backgroundColor: palette.bg,
+                    borderColor: isFrozen ? "#475569" : palette.border,
+                    opacity: isFrozen ? 0.68 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.bankCardTop}>
+                  <Text style={[styles.cardNameLabel, { color: palette.label }]}>
+                    {card.cardName.toUpperCase()}
+                  </Text>
+                  <Text style={styles.cardBrand}>
+                    {card.cardType.toUpperCase()}
+                  </Text>
+                </View>
 
-        {/* Security Settings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Security Settings</Text>
-          <View style={styles.settingsCard}>
-            <View style={styles.settingRow}>
-              <View style={styles.settingContent}>
-                <Text style={styles.settingTitle}>Contactless Payment</Text>
-                <Text style={styles.settingDescription}>
-                  Enable tap-to-pay on your cards
-                </Text>
+                <Text style={styles.cardNumber}>•••• •••• {card.lastFour}</Text>
+
+                <View style={styles.usageTrack}>
+                  <View
+                    style={[
+                      styles.usageFill,
+                      {
+                        width: `${usagePct}%`,
+                        backgroundColor: isFrozen ? "#94a3b8" : palette.label,
+                      },
+                    ]}
+                  />
+                </View>
+
+                <View style={styles.bankCardBottom}>
+                  <View style={styles.expiryRow}>
+                    <Text style={styles.cardExpiry}>EXP {card.expiryDate}</Text>
+                    <TouchableOpacity
+                      onPress={() => toggleCardStatus(card.id)}
+                      style={[
+                        styles.statusPill,
+                        {
+                          backgroundColor: isFrozen
+                            ? "rgba(255, 107, 107, 0.22)"
+                            : "rgba(168, 255, 90, 0.16)",
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusText,
+                          { color: isFrozen ? "#ff9e9e" : "#a8ff5a" },
+                        ]}
+                      >
+                        {isFrozen ? "FROZEN" : "ACTIVE"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={[styles.cardBalance, { color: palette.label }]}>
+                    {formatPeso(card.balance)} / {formatPeso(card.limit)}
+                  </Text>
+                </View>
               </View>
-              <Switch
-                value={settings.contactlessPayment}
-                onValueChange={(value) =>
-                  setSettings({ ...settings, contactlessPayment: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingContent}>
-                <Text style={styles.settingTitle}>Online Shopping</Text>
-                <Text style={styles.settingDescription}>
-                  Allow online transactions
-                </Text>
-              </View>
-              <Switch
-                value={settings.onlineShopping}
-                onValueChange={(value) =>
-                  setSettings({ ...settings, onlineShopping: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingContent}>
-                <Text style={styles.settingTitle}>International Transactions</Text>
-                <Text style={styles.settingDescription}>
-                  Allow payments in foreign countries
-                </Text>
-              </View>
-              <Switch
-                value={settings.internationalTransactions}
-                onValueChange={(value) =>
-                  setSettings({ ...settings, internationalTransactions: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-          </View>
+            );
+          })}
         </View>
 
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <View style={styles.quickActionsContainer}>
-            <TouchableOpacity style={styles.quickActionBtn}>
-              <Text style={styles.quickActionEmoji}>🔐</Text>
-              <Text style={styles.quickActionText}>Change PIN</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.quickActionBtn}>
-              <Text style={styles.quickActionEmoji}>⚠️</Text>
-              <Text style={styles.quickActionText}>Report Fraud</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.quickActionBtn}>
-              <Text style={styles.quickActionEmoji}>📞</Text>
-              <Text style={styles.quickActionText}>Support</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.quickActionBtn}>
-              <Text style={styles.quickActionEmoji}>⚙️</Text>
-              <Text style={styles.quickActionText}>More Options</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={{ height: 100 }} />
-      </ScrollView>
-
-      {/* Add Card FAB */}
-      <TouchableOpacity style={styles.fab} onPress={toggleAddModal}>
-        <Text style={styles.fabText}>{showAddModal ? "✕" : "+"}</Text>
-      </TouchableOpacity>
-
-      {/* Add Card Modal */}
-      {showAddModal && (
-        <Animated.View
+        {/* Card Controls Card */}
+        <View
           style={[
-            styles.modalOverlay,
-            {
-              opacity: fadeAnim,
-            },
+            styles.controlsCard,
+            { backgroundColor: theme.surface, borderColor: theme.borderStrong },
           ]}
         >
-          <Animated.View
-            style={[
-              styles.modalContent,
-              {
-                transform: [
-                  {
-                    translateY: slideAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [600, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <Text style={styles.modalTitle}>Add New Card</Text>
+          <Text style={[styles.controlsEyebrow, { color: theme.subtext }]}>CARD CONTROLS</Text>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Card Name (e.g., My Visa)"
-              placeholderTextColor="#999"
-              value={newCard.cardName}
-              onChangeText={(text) =>
-                setNewCard({ ...newCard, cardName: text })
+          <View style={[styles.controlRow, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.controlLabel, { color: theme.textSecondary }]}>
+              Contactless payment
+            </Text>
+            <Switch
+              value={cardControls.contactlessPayment}
+              onValueChange={() => toggleCardControl("contactlessPayment")}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={cardControls.contactlessPayment ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+
+          <View style={[styles.controlRow, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.controlLabel, { color: theme.textSecondary }]}>
+              Online shopping
+            </Text>
+            <Switch
+              value={cardControls.onlineShopping}
+              onValueChange={() => toggleCardControl("onlineShopping")}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={cardControls.onlineShopping ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+
+          <View style={[styles.controlRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+            <Text style={[styles.controlLabel, { color: theme.subtext }]}>
+              International spend
+            </Text>
+            <Switch
+              value={cardControls.internationalTransactions}
+              onValueChange={() => toggleCardControl("internationalTransactions")}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={
+                cardControls.internationalTransactions ? theme.accentInk : theme.switchThumbOff
               }
             />
+          </View>
+        </View>
+      </ScrollView>
 
-            <View style={styles.pickerRow}>
-              {["Visa", "Mastercard", "AmEx"].map((type) => (
-                <TouchableOpacity
-                  key={type}
-                  style={[
-                    styles.cardTypeOption,
-                    newCard.cardType === type && styles.cardTypeOptionActive,
-                  ]}
-                  onPress={() => setNewCard({ ...newCard, cardType: type })}
-                >
-                  <Text
+      {/* Add Card Modal */}
+      <Modal
+        visible={showAddModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAddModal(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowAddModal(false)}>
+          <Pressable
+            style={[
+              styles.modalCard,
+              { backgroundColor: theme.surfaceElevated, borderColor: theme.borderStrong },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Add New Card</Text>
+              <TouchableOpacity onPress={() => setShowAddModal(false)}>
+                <Feather name="x" size={20} color={theme.subtext} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.inputLabel, { color: theme.subtext }]}>CARD LABEL</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.borderStrong,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="e.g. Daily Debit"
+              placeholderTextColor={theme.muted}
+              value={cardName}
+              onChangeText={setCardName}
+            />
+
+            <Text style={[styles.inputLabel, { color: theme.subtext }]}>NETWORK</Text>
+            <View style={styles.typeRow}>
+              {CARD_TYPES.map((t) => {
+                const active = cardType === t;
+                return (
+                  <TouchableOpacity
+                    key={t}
+                    onPress={() => setCardType(t)}
                     style={[
-                      styles.cardTypeOptionText,
-                      newCard.cardType === type && styles.cardTypeOptionTextActive,
+                      styles.typePill,
+                      {
+                        backgroundColor: active ? theme.accentSoft : theme.canvasDeep,
+                        borderColor: active ? theme.accent : theme.borderStrong,
+                      },
                     ]}
                   >
-                    {type === "AmEx" ? "💎 AmEx" : "💳 " + type}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <Text
+                      style={[
+                        styles.typeText,
+                        { color: active ? theme.accent : theme.subtext },
+                      ]}
+                    >
+                      {t === "American Express" ? "Amex" : t}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Last 4 Digits"
-              placeholderTextColor="#999"
-              keyboardType="number-pad"
-              maxLength={4}
-              value={newCard.lastFour}
-              onChangeText={(text) =>
-                setNewCard({ ...newCard, lastFour: text })
-              }
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Expiry Date (MM/YY)"
-              placeholderTextColor="#999"
-              maxLength={5}
-              value={newCard.expiryDate}
-              onChangeText={(text) =>
-                setNewCard({ ...newCard, expiryDate: text })
-              }
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Card Limit (₽)"
-              placeholderTextColor="#999"
-              keyboardType="number-pad"
-              value={newCard.limit}
-              onChangeText={(text) =>
-                setNewCard({ ...newCard, limit: text })
-              }
-            />
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={toggleAddModal}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={addNewCard}
-              >
-                <Text style={styles.addButtonText}>Add Card</Text>
-              </TouchableOpacity>
+            <View style={styles.twoCol}>
+              <View style={styles.halfCol}>
+                <Text style={[styles.inputLabel, { color: theme.subtext }]}>LAST 4</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.canvasDeep,
+                      borderColor: theme.borderStrong,
+                      color: theme.text,
+                    },
+                  ]}
+                  placeholder="8842"
+                  placeholderTextColor={theme.muted}
+                  maxLength={4}
+                  keyboardType="numeric"
+                  value={lastFour}
+                  onChangeText={setLastFour}
+                />
+              </View>
+              <View style={styles.halfCol}>
+                <Text style={[styles.inputLabel, { color: theme.subtext }]}>EXPIRY</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.canvasDeep,
+                      borderColor: theme.borderStrong,
+                      color: theme.text,
+                    },
+                  ]}
+                  placeholder="09/28"
+                  placeholderTextColor={theme.muted}
+                  maxLength={5}
+                  value={expiryDate}
+                  onChangeText={setExpiryDate}
+                />
+              </View>
             </View>
-          </Animated.View>
-        </Animated.View>
-      )}
 
-      
-    </View>
+            <Text style={[styles.inputLabel, { color: theme.subtext }]}>CARD LIMIT (₱)</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.borderStrong,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="30000"
+              placeholderTextColor={theme.muted}
+              keyboardType="numeric"
+              value={limitInput}
+              onChangeText={setLimitInput}
+            />
+
+            {!!errorText && (
+              <Text style={[styles.errorText, { color: theme.dangerText }]}>{errorText}</Text>
+            )}
+
+            <TouchableOpacity
+              onPress={handleAddCard}
+              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+            >
+              <Text style={[styles.primaryBtnText, { color: theme.accentInk }]}>
+                SAVE CARD
+              </Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <NavBar />
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f9f9f9",
-  },
-  scrollView: {
-    flex: 1,
-    paddingBottom: 80,
+  safe: { flex: 1 },
+  scroll: { flex: 1 },
+  content: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 118,
   },
   header: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 20,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E8E8E8",
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: "#999",
-  },
-  statsContainer: {
     flexDirection: "row",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center",
-  },
-  statEmoji: {
-    fontSize: 28,
-    marginBottom: 8,
-  },
-  statValue: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#999",
-  },
-  section: {
-    paddingHorizontal: 16,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 12,
-    color: "#333",
-  },
-  cardsContainer: {
-    gap: 16,
-  },
-  cardWrapper: {
-    marginBottom: 8,
-  },
-  creditCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  cardTop: {
-    flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 40,
-  },
-  cardTypeText: {
-    fontSize: 32,
-  },
-  cardBrand: {
-    alignItems: "flex-end",
-  },
-  brandText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#fff",
-  },
-  frozenBadge: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#fff",
-    marginTop: 4,
-  },
-  cardMiddle: {
     marginBottom: 20,
   },
-  cardholderName: {
-    fontSize: 16,
-    fontWeight: "500",
-    color: "#fff",
+  eyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    marginBottom: 3,
   },
-  cardBottom: {
+  title: {
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+  },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  addBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  cardStack: {
+    gap: 14,
+    marginBottom: 18,
+  },
+  bankCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 20,
+  },
+  bankCardTop: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 18,
   },
-  cardLabel: {
-    fontSize: 9,
+  cardNameLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.4,
     fontWeight: "700",
-    color: "rgba(255, 255, 255, 0.7)",
-    marginBottom: 4,
-    letterSpacing: 1,
+  },
+  cardBrand: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: "#f5f8fb",
+    letterSpacing: 0.6,
   },
   cardNumber: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#fff",
-    letterSpacing: 2,
+    fontFamily: Fonts.mono,
+    fontSize: 20,
+    letterSpacing: 2.2,
+    color: "#f5f8fb",
+    marginBottom: 14,
   },
-  cardExpiryContainer: {
-    alignItems: "flex-end",
-  },
-  cardExpiry: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#fff",
-  },
-  cardDetails: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  detailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  detailLabel: {
-    fontSize: 11,
-    color: "#999",
-    marginBottom: 4,
-  },
-  detailValue: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#333",
-  },
-  dividerVertical: {
-    width: 1,
-    height: 50,
-    backgroundColor: "#E8E8E8",
-  },
-  utilizationSection: {
-    marginBottom: 16,
-  },
-  utilizationHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  utilizationLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#333",
-  },
-  utilizationPercent: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#666",
-  },
-  utilizationBar: {
+  usageTrack: {
     height: 6,
-    backgroundColor: "#E8E8E8",
     borderRadius: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
     overflow: "hidden",
+    marginBottom: 14,
   },
-  utilizationFill: {
+  usageFill: {
     height: "100%",
     borderRadius: 3,
   },
-  actionButtons: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: "#E8E8E8",
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  actionBtnText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#666",
-  },
-  settingsCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  settingRow: {
+  bankCardBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    gap: 8,
   },
-  settingContent: {
-    flex: 1,
+  expiryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
-  settingTitle: {
+  cardExpiry: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    color: "#9baab8",
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  statusText: {
+    fontFamily: Fonts.mono,
+    fontSize: 9.5,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
+  cardBalance: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  controlsCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+  },
+  controlsEyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    marginBottom: 10,
+  },
+  controlRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+  },
+  controlLabel: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#333",
-    marginBottom: 4,
   },
-  settingDescription: {
-    fontSize: 12,
-    color: "#999",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#E8E8E8",
-  },
-  quickActionsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  quickActionBtn: {
-    width: "48%",
-    paddingVertical: 16,
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  quickActionEmoji: {
-    fontSize: 28,
-    marginBottom: 8,
-  },
-  quickActionText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#333",
-  },
-  fab: {
-    position: "absolute",
-    bottom: 100,
-    right: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#5856D6",
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(6, 10, 15, 0.78)",
     justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    alignSelf: "center",
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22,
+  },
+  modalHeader: {
+    flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  fabText: {
-    fontSize: 28,
-    color: "#fff",
-    fontWeight: "300",
-  },
-  modalOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-    zIndex: 100,
-  },
-  modalContent: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 30,
+    justifyContent: "space-between",
+    marginBottom: 16,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 20,
-    textAlign: "center",
+    fontSize: 19,
+    fontWeight: "800",
+  },
+  inputLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.2,
+    marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#E8E8E8",
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 14,
-    marginBottom: 12,
-    color: "#333",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15,
+    marginBottom: 13,
   },
-  pickerRow: {
+  typeRow: {
     flexDirection: "row",
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 13,
   },
-  cardTypeOption: {
+  typePill: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: "#E8E8E8",
     borderRadius: 10,
+    paddingVertical: 9,
     alignItems: "center",
   },
-  cardTypeOptionActive: {
-    borderColor: "#5856D6",
-    backgroundColor: "#F0ECFF",
+  typeText: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    fontWeight: "700",
   },
-  cardTypeOptionText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#666",
-  },
-  cardTypeOptionTextActive: {
-    color: "#5856D6",
-  },
-  modalButtons: {
+  twoCol: {
     flexDirection: "row",
-    gap: 12,
-    marginTop: 20,
+    gap: 10,
   },
-  cancelButton: {
+  halfCol: {
     flex: 1,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: "#E8E8E8",
-    borderRadius: 10,
+  },
+  errorText: {
+    fontSize: 12,
+    marginBottom: 10,
+  },
+  primaryBtn: {
+    borderRadius: 999,
+    paddingVertical: 14,
     alignItems: "center",
+    marginTop: 4,
   },
-  cancelButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#666",
-  },
-  addButton: {
-    flex: 1,
-    paddingVertical: 12,
-    backgroundColor: "#5856D6",
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  addButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#fff",
+  primaryBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.4,
   },
 });
-
-export default ManageCards;

@@ -1,191 +1,502 @@
+import React, { useEffect, useRef } from "react";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Image, ScrollView, Text, TouchableOpacity, View, Animated } from "react-native";
-import { useEffect, useRef } from "react";
+import { Feather } from "@expo/vector-icons";
 import NavBar from "../components/NavBar";
+import { useTheme } from "../context/ThemeContext";
+import { formatPeso, useFinance } from "../context/FinanceContext";
+import { Fonts } from "../constants/theme";
 
-export default function Index() {
+type FeatherName = React.ComponentProps<typeof Feather>["name"];
+
+const QUICK_LINKS: { label: string; icon: FeatherName; href: "/budgeting" | "/goals" | "/cards" | "/transaction" }[] = [
+  { label: "Budgets", icon: "pie-chart", href: "/budgeting" },
+  { label: "Goals", icon: "target", href: "/goals" },
+  { label: "Cards", icon: "credit-card", href: "/cards" },
+  { label: "History", icon: "clock", href: "/transaction" },
+];
+
+export default function HomeScreen() {
   const router = useRouter();
-  const progressAnimation = useRef(new Animated.Value(0)).current;
+  const { theme } = useTheme();
+  const { monthlyLimit, totalSpent, transactions, weeklySpending, profile } = useFinance();
+
+  const percentage = Math.min(100, Math.round((totalSpent / Math.max(1, monthlyLimit)) * 100));
+
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const barAnims = useRef(weeklySpending.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
-    // Animate progress bar from 0 to 75% over 2 seconds
-    Animated.timing(progressAnimation, {
-      toValue: 75,
-      duration: 2000,
+    Animated.timing(progressAnim, {
+      toValue: percentage,
+      duration: 950,
       useNativeDriver: false,
     }).start();
-  }, [progressAnimation]);
+  }, [percentage, progressAnim]);
 
-  const progressWidth = progressAnimation.interpolate({
+  useEffect(() => {
+    Animated.stagger(
+      90,
+      barAnims.map((anim, idx) =>
+        Animated.timing(anim, {
+          toValue: weeklySpending[idx].barHeight,
+          duration: 800,
+          useNativeDriver: false,
+        })
+      )
+    ).start();
+  }, [barAnims, weeklySpending]);
+
+  const progressWidth = progressAnim.interpolate({
     inputRange: [0, 100],
     outputRange: ["0%", "100%"],
   });
 
-  // Create animated values for each graph bar
-  const barAnimations = useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-  ]).current;
-
-  useEffect(() => {
-    // Animate all bars simultaneously
-    Animated.stagger(100, [
-      Animated.timing(barAnimations[0], {
-        toValue: 120,
-        duration: 1500,
-        useNativeDriver: false,
-      }),
-      Animated.timing(barAnimations[1], {
-        toValue: 180,
-        duration: 1500,
-        useNativeDriver: false,
-      }),
-      Animated.timing(barAnimations[2], {
-        toValue: 160,
-        duration: 1500,
-        useNativeDriver: false,
-      }),
-      Animated.timing(barAnimations[3], {
-        toValue: 130,
-        duration: 1500,
-        useNativeDriver: false,
-      }),
-    ]).start();
-  }, [barAnimations]);
-
-  const transactions = [
-    { category: "Travel", date: "28-11-23", amount: "-₽10,000", icon: "🚗" },
-    { category: "Food", date: "24-11-23", amount: "-₽2,000", icon: "🍽️" },
-    { category: "Shopping", date: "23-11-23", amount: "-₽3,000", icon: "🛒" },
-    { category: "Groceries", date: "22-11-23", amount: "-₽4,500", icon: "🛒" },
-    { category: "Dining Out", date: "21-11-23", amount: "-₽1,200", icon: "🍽️" },
-  ];
+  const recentTransactions = transactions.slice(0, 5);
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#fff" }}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top"]}>
       <ScrollView
-        style={{ flex: 1, paddingBottom: 890 }}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={{ padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Image
-              source={require("../assets/images/react-logo.png")}
-              style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }}
-            />
-            <Text style={{ fontSize: 18, fontWeight: "600" }}>Budget Tracker</Text>
+        <View style={styles.header}>
+          <View>
+            <Text style={[styles.eyebrow, { color: theme.subtext }]}>OVERVIEW</Text>
+            <Text style={[styles.title, { color: theme.text }]}>My Budget</Text>
           </View>
+
+          <TouchableOpacity
+            onPress={() => router.push("/Account")}
+            activeOpacity={0.8}
+            style={[
+              styles.avatarBadge,
+              {
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.accentBorder,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Account profile"
+          >
+            <Text style={[styles.avatarText, { color: theme.accent }]}>{profile.initials}</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Budget Overview */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 24 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-            <Text style={{ fontSize: 32, fontWeight: "bold" }}>
-              ₽75,000 <Text style={{ fontSize: 18, fontWeight: "400", color: "#999" }}>/100,000</Text>
-            </Text>
-            <TouchableOpacity onPress={() => router.push("addAThome")}>
-              <Text style={{ color: "#5856D6", fontSize: 16, fontWeight: "500" }}>Edit</Text>
-            </TouchableOpacity>
+        {/* Monthly Budget Card */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+          ]}
+        >
+          <View style={styles.cardTopRow}>
+            <Text style={[styles.cardLabel, { color: theme.subtext }]}>MONTHLY BUDGET</Text>
+            <Text style={[styles.percentText, { color: theme.accent }]}>{percentage}%</Text>
           </View>
 
-          {/* Progress Bar */}
-          <View style={{ marginBottom: 16 }}>
-            <View style={{ height: 8, backgroundColor: "#E8E8E8", borderRadius: 4, overflow: "hidden" }}>
-              <Animated.View style={{ height: "100%", width: progressWidth, backgroundColor: "#5856D6", borderRadius: 4 }} />
-            </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 8 }}>
-              <Text style={{ fontSize: 12, color: "#666" }}>0</Text>
-              <Text style={{ fontSize: 12, color: "#666" }}>50K</Text>
-              <Text style={{ fontSize: 12, color: "#666" }}>100K</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Spending Graph */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 24 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-            <Text style={{ fontSize: 18, fontWeight: "600" }}>Your spending graph</Text>
-            <TouchableOpacity>
-              <Text style={{ color: "#5856D6", fontSize: 14 }}>Nov ▼</Text>
-            </TouchableOpacity>
-          </View> 
-
-          {/* Simple Bar Chart */}
-          <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-around", height: 200 }}>
-            {[
-              { label: "Week 1", height: 120 },
-              { label: "Week 2", height: 180 },
-              { label: "Week 3", height: 160 },
-              { label: "Week 4", height: 130 },
-            ].map((week, idx) => (
-              <View key={idx} style={{ alignItems: "center" }}>
-                <Animated.View
-                  style={{
-                    width: 40,
-                    height: barAnimations[idx],
-                    backgroundColor: "#5856D6",
-                    borderRadius: 4,
-                    marginBottom: 8,
-                  }}
-                />
-                <Text style={{ fontSize: 12, color: "#666" }}>{week.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Tip Section */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 24, backgroundColor: "#F5F5F5", padding: 16, borderRadius: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-            <Text style={{ fontSize: 18, marginRight: 8 }}>💡</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: "600", marginBottom: 4 }}>Tip:</Text>
-              <Text style={{ fontSize: 14, color: "#333", lineHeight: 20 }}>
-                Track every expense today, even small ones. Awareness is the first step to saving more money!
+          <View style={styles.amountRow}>
+            <View style={styles.amountGroup}>
+              <Text style={[styles.heroAmount, { color: theme.text }]}>
+                {formatPeso(totalSpent)}
+              </Text>
+              <Text style={[styles.limitAmount, { color: theme.muted }]}>
+                / {formatPeso(monthlyLimit)}
               </Text>
             </View>
+
+            <TouchableOpacity
+              onPress={() => router.push("/addAThome")}
+              style={[
+                styles.editPill,
+                { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+              ]}
+            >
+              <Feather name="edit-2" size={12} color={theme.accent} />
+              <Text style={[styles.editPillText, { color: theme.accent }]}>Edit</Text>
+            </TouchableOpacity>
           </View>
+
+          <View style={[styles.progressTrack, { backgroundColor: theme.border }]}>
+            <Animated.View
+              style={[
+                styles.progressFill,
+                {
+                  width: progressWidth,
+                  backgroundColor: percentage >= 95 ? theme.danger : theme.accent,
+                },
+              ]}
+            />
+          </View>
+        </View>
+
+        {/* Spending Trend Card */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+          ]}
+        >
+          <View style={styles.cardTopRow}>
+            <Text style={[styles.cardLabel, { color: theme.subtext }]}>SPENDING TREND</Text>
+            <Text style={[styles.trendTag, { color: theme.secondary }]}>4 WEEKS</Text>
+          </View>
+
+          <View style={styles.chartArea}>
+            {/* Reference gridlines */}
+            <View style={[styles.gridLine, { top: 10, borderColor: theme.borderStrong }]} />
+            <View style={[styles.gridLine, { top: 48, borderColor: theme.borderStrong }]} />
+            <View
+              style={[
+                styles.baseLine,
+                { backgroundColor: theme.borderStrong },
+              ]}
+            />
+
+            <View style={styles.barsRow}>
+              {weeklySpending.map((week, idx) => (
+                <View key={week.label} style={styles.barCol}>
+                  <View style={styles.barTrack}>
+                    <Animated.View
+                      style={[
+                        styles.bar,
+                        {
+                          height: barAnims[idx],
+                          backgroundColor: week.highlight ? theme.accent : theme.secondary,
+                          opacity: idx === 1 ? 1 : idx === 2 ? 0.8 : idx === 0 ? 0.85 : 0.72,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.barLabel,
+                      { color: idx === 1 ? theme.accent : theme.muted },
+                    ]}
+                  >
+                    {week.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.quickRow}>
+          {QUICK_LINKS.map((item) => (
+            <Pressable
+              key={item.href}
+              onPress={() => router.push(item.href)}
+              style={({ pressed }) => [
+                styles.quickPill,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.borderStrong,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Feather name={item.icon} size={15} color={theme.accent} />
+              <Text style={[styles.quickLabel, { color: theme.textSecondary }]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
         {/* Recent Transactions */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 284 }}>
-          <Text style={{ fontSize: 18, fontWeight: "600", marginBottom: 16 }}>Your recent transactions</Text>
-
-          {transactions.map((transaction, idx) => (
-            <View
-              key={idx}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 12,
-                borderBottomWidth: idx !== transactions.length - 1 ? 1 : 0,
-                borderBottomColor: "#E8E8E8",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                <Text style={{ fontSize: 20, marginRight: 12 }}>{transaction.icon}</Text>
-                <View>
-                  <Text style={{ fontSize: 16, fontWeight: "500" }}>{transaction.category}</Text>
-                  <Text style={{ fontSize: 12, color: "#999" }}>{transaction.date}</Text>
-                </View>
-              </View>
-              <Text style={{ fontSize: 16, fontWeight: "600", color: "#E74C3C" }}>
-                {transaction.amount}
-              </Text>
-       
-            </View>
-          ))}
-          
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.cardLabel, { color: theme.subtext }]}>RECENT TRANSACTIONS</Text>
+          <TouchableOpacity onPress={() => router.push("/transaction")}>
+            <Text style={[styles.seeAllText, { color: theme.accent }]}>See All →</Text>
+          </TouchableOpacity>
         </View>
-        
-        
+
+        <View style={styles.txList}>
+          {recentTransactions.map((tx, idx) => {
+            const isIncome = tx.type === "income";
+            const amountColor = isIncome
+              ? theme.accent
+              : idx === 0
+              ? theme.dangerText
+              : theme.textSecondary;
+
+            return (
+              <View
+                key={tx.id}
+                style={[
+                  styles.txRow,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <View style={[styles.txBadge, { backgroundColor: theme.border }]}>
+                  <Text style={[styles.txBadgeText, { color: tx.accent }]}>{tx.code}</Text>
+                </View>
+
+                <View style={styles.txMeta}>
+                  <Text style={[styles.txName, { color: theme.text }]}>{tx.category}</Text>
+                  <Text style={[styles.txDate, { color: theme.muted }]}>{tx.date}</Text>
+                </View>
+
+                <Text style={[styles.txAmount, { color: amountColor }]}>
+                  {isIncome ? "+" : "-"}
+                  {formatPeso(tx.amount)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
       </ScrollView>
 
-      <NavBar onAddPress={() => console.log("Add pressed")} />
-    </View>
+      <NavBar />
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 118,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 20,
+  },
+  eyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    marginBottom: 3,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+  },
+  avatarBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  card: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 14,
+  },
+  cardTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  cardLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.4,
+  },
+  percentText: {
+    fontFamily: Fonts.mono,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  amountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+    gap: 10,
+  },
+  amountGroup: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  heroAmount: {
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+  },
+  limitAmount: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  editPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  editPillText: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  progressTrack: {
+    height: 12,
+    borderRadius: 6,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 6,
+  },
+  trendTag: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
+  chartArea: {
+    position: "relative",
+    height: 128,
+    paddingTop: 6,
+    justifyContent: "flex-end",
+  },
+  gridLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    borderTopWidth: 1,
+    borderStyle: "dashed",
+  },
+  baseLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 22,
+    height: 1,
+  },
+  barsRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-around",
+    height: 120,
+    paddingHorizontal: 6,
+  },
+  barCol: {
+    alignItems: "center",
+    gap: 8,
+  },
+  barTrack: {
+    height: 98,
+    justifyContent: "flex-end",
+    alignItems: "center",
+  },
+  bar: {
+    width: 38,
+    borderRadius: 9,
+  },
+  barLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  quickRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 20,
+  },
+  quickPill: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  quickLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  seeAllText: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  txList: {
+    gap: 9,
+  },
+  txRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  txBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  txBadgeText: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  txMeta: {
+    flex: 1,
+  },
+  txName: {
+    fontSize: 14,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
+  txDate: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+  },
+  txAmount: {
+    fontFamily: Fonts.mono,
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+});

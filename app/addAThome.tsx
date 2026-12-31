@@ -1,141 +1,224 @@
-import { useState } from 'react';
+import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-} from 'react-native';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { Feather } from "@expo/vector-icons";
+import { useTheme } from "../context/ThemeContext";
+import { formatPeso, useFinance } from "../context/FinanceContext";
+import { Fonts } from "../constants/theme";
+
+const PRESETS = [25000, 33000, 50000];
 
 export default function EditBudgetScreen() {
-  const [amount, setAmount] = useState('0.00');
+  const router = useRouter();
+  const { theme } = useTheme();
+  const { monthlyLimit, setMonthlyLimit } = useFinance();
+
+  const [amount, setAmount] = useState(String(monthlyLimit));
+  const [errorText, setErrorText] = useState("");
 
   const handleSaveBudget = () => {
-    // Handle save budget logic
-    console.log('Budget saved:', amount);
-  };
-
-  const handleCancel = () => {
-    // Handle cancel logic
-    console.log('Budget edit cancelled');
+    const parsed = Number(amount.replace(/[^0-9.]/g, ""));
+    if (!parsed || parsed <= 0) {
+      setErrorText("Enter a valid monthly budget greater than 0.");
+      return;
+    }
+    setMonthlyLimit(parsed);
+    router.back();
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top", "bottom"]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardAvoid}
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>Edit Budget</Text>
-        </View>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+              <Feather name="arrow-left" size={20} color={theme.text} />
+            </TouchableOpacity>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>Edit Monthly Budget</Text>
+            <View style={{ width: 40 }} />
+          </View>
 
-        <View style={styles.content}>
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Amount</Text>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+            ]}
+          >
+            <Text style={[styles.label, { color: theme.accent }]}>MONTHLY LIMIT (₱)</Text>
             <TextInput
-              style={styles.input}
-              placeholder="0.00"
-              placeholderTextColor="#999"
+              style={[
+                styles.amountInput,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.accentBorder,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="33000"
+              placeholderTextColor={theme.muted}
               value={amount}
               onChangeText={setAmount}
               keyboardType="decimal-pad"
             />
-          </View>
 
-          <View style={styles.buttonContainer}>
+            <Text style={[styles.label, { color: theme.subtext }]}>QUICK PRESETS</Text>
+            <View style={styles.presetRow}>
+              {PRESETS.map((preset) => {
+                const active = Number(amount.replace(/[^0-9.]/g, "")) === preset;
+                return (
+                  <TouchableOpacity
+                    key={preset}
+                    onPress={() => setAmount(String(preset))}
+                    style={[
+                      styles.presetPill,
+                      {
+                        backgroundColor: active ? theme.accentSoft : theme.canvasDeep,
+                        borderColor: active ? theme.accent : theme.borderStrong,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        { color: active ? theme.accent : theme.subtext },
+                      ]}
+                    >
+                      {formatPeso(preset)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {!!errorText && (
+              <Text style={[styles.errorText, { color: theme.dangerText }]}>{errorText}</Text>
+            )}
+
             <TouchableOpacity
-              style={styles.saveBudgetButton}
               onPress={handleSaveBudget}
+              activeOpacity={0.86}
+              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
             >
-              <Text style={styles.saveBudgetButtonText}>Save Budget</Text>
+              <Text style={[styles.primaryBtnText, { color: theme.accentInk }]}>
+                SAVE BUDGET
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={handleCancel}
+              onPress={() => router.back()}
+              style={[styles.secondaryBtn, { borderColor: theme.borderStrong }]}
             >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={[styles.secondaryBtnText, { color: theme.subtext }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  keyboardAvoid: {
-    flex: 1,
-  },
-  header: {
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#000',
-    textAlign: 'center',
-  },
+  safe: { flex: 1 },
+  flex: { flex: 1 },
   content: {
-    flex: 1,
-    padding: 16,
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 32,
   },
-  inputGroup: {
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 24,
   },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+  },
+  card: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22,
+  },
   label: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#333',
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    marginBottom: 8,
+  },
+  amountInput: {
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    fontSize: 30,
+    fontWeight: "800",
+    marginBottom: 20,
+  },
+  presetRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 22,
+  },
+  presetPill: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  presetText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  errorText: {
+    fontSize: 12,
     marginBottom: 12,
   },
-  input: {
-    backgroundColor: '#e8e8f0',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#000',
+  primaryBtn: {
+    borderRadius: 999,
+    paddingVertical: 15,
+    alignItems: "center",
+    marginBottom: 10,
   },
-  buttonContainer: {
-    marginTop: 'auto',
-    gap: 12,
+  primaryBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12.5,
+    fontWeight: "700",
+    letterSpacing: 1.5,
   },
-  saveBudgetButton: {
-    backgroundColor: '#6366f1',
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveBudgetButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  cancelButton: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+  secondaryBtn: {
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    paddingVertical: 13,
+    alignItems: "center",
   },
-  cancelButtonText: {
-    color: '#333',
-    fontSize: 16,
-    fontWeight: '600',
+  secondaryBtnText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
 });

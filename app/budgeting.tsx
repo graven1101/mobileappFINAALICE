@@ -1,639 +1,488 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
   Animated,
-  Switch,
-  TextInput,
+  Modal,
+  Pressable,
+  ScrollView,
   StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
 import NavBar from "../components/NavBar";
+import { useTheme } from "../context/ThemeContext";
+import { formatPeso, useFinance } from "../context/FinanceContext";
+import { Fonts } from "../constants/theme";
 
-const BudgetingPreferences = () => {
-  const [budgets, setBudgets] = useState([
-    { id: 1, category: "🍽️ Food & Dining", limit: 5000, spent: 3200, color: "#FF6B6B" },
-    { id: 2, category: "🚗 Transportation", limit: 8000, spent: 4500, color: "#4ECDC4" },
-    { id: 3, category: "🛍️ Shopping", limit: 10000, spent: 7200, color: "#FFD93D" },
-    { id: 4, category: "🎮 Entertainment", limit: 3000, spent: 1800, color: "#A569BD" },
-    { id: 5, category: "💪 Health & Fitness", limit: 4000, spent: 2000, color: "#6BCB77" },
-    { id: 6, category: "✈️ Travel", limit: 15000, spent: 5000, color: "#FF8C42" },
-  ]);
-
-  const [alerts, setAlerts] = useState({
-    lowBalance: true,
-    budgetExceeded: true,
-    weeklyReport: true,
-  });
-
-  const [newBudget, setNewBudget] = useState({
-    category: "",
-    limit: "",
-  });
+export default function BudgetingScreen() {
+  const { theme } = useTheme();
+  const { budgets, addBudget, deleteBudget, alerts, toggleAlert } = useFinance();
 
   const [showAddModal, setShowAddModal] = useState(false);
-  const slideAnim = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const [categoryName, setCategoryName] = useState("");
+  const [limitInput, setLimitInput] = useState("");
+  const [errorText, setErrorText] = useState("");
 
-  // Animation for progress bars
-  const progressAnimations = useRef(
-    budgets.map(() => new Animated.Value(0))
-  ).current;
+  const progressMap = useRef<Record<string, Animated.Value>>({}).current;
 
   useEffect(() => {
-    Animated.stagger(
-      80,
-      progressAnimations.map((animation, idx) =>
-        Animated.timing(animation, {
-          toValue: (budgets[idx].spent / budgets[idx].limit) * 100,
-          duration: 1500,
-          useNativeDriver: false,
-        })
-      )
-    ).start();
-  }, [budgets, progressAnimations]);
-
-  const toggleAddModal = () => {
-    if (!showAddModal) {
-      setShowAddModal(true);
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start(() => setShowAddModal(false));
-    }
-  };
-
-  const addNewBudget = () => {
-    if (newBudget.category && newBudget.limit) {
-      setBudgets([
-        ...budgets,
-        {
-          id: budgets.length + 1,
-          category: newBudget.category,
-          limit: parseInt(newBudget.limit),
-          spent: 0,
-          color: ["#FF6B6B", "#4ECDC4", "#FFD93D", "#A569BD", "#6BCB77", "#FF8C42"][
-            budgets.length % 6
-          ],
-        },
-      ]);
-      setNewBudget({ category: "", limit: "" });
-      toggleAddModal();
-    }
-  };
-
-  const deleteBudget = (id) => {
-    setBudgets(budgets.filter((b) => b.id !== id));
-  };
-
-  const renderBudgetCard = (budget, index) => {
-    const progressWidth = progressAnimations[index].interpolate({
-      inputRange: [0, 100],
-      outputRange: ["0%", "100%"],
+    const animations = budgets.map((b) => {
+      if (!progressMap[b.id]) {
+        progressMap[b.id] = new Animated.Value(0);
+      }
+      const pct = Math.min(100, (b.spent / Math.max(1, b.limit)) * 100);
+      return Animated.timing(progressMap[b.id], {
+        toValue: pct,
+        duration: 850,
+        useNativeDriver: false,
+      });
     });
+    Animated.stagger(70, animations).start();
+  }, [budgets, progressMap]);
 
-    const percentage = (budget.spent / budget.limit) * 100;
-    const isOverBudget = percentage > 100;
+  const totalSpent = budgets.reduce((s, b) => s + b.spent, 0);
+  const totalLimit = budgets.reduce((s, b) => s + b.limit, 0);
 
-    return (
-      <View
-        key={budget.id}
-        style={[
-          styles.budgetCard,
-          { borderLeftWidth: 4, borderLeftColor: budget.color },
-        ]}
-      >
-        <View style={styles.cardHeader}>
-          <Text style={styles.categoryName}>{budget.category}</Text>
-          <TouchableOpacity onPress={() => deleteBudget(budget.id)}>
-            <Text style={styles.deleteBtn}>✕</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.amountSection}>
-          <View>
-            <Text style={styles.label}>Limit</Text>
-            <Text style={styles.amount}>₽{budget.limit.toLocaleString()}</Text>
-          </View>
-          <View>
-            <Text style={styles.label}>Spent</Text>
-            <Text style={[styles.amount, { color: isOverBudget ? "#E74C3C" : "#333" }]}>
-              ₽{budget.spent.toLocaleString()}
-            </Text>
-          </View>
-          <View>
-            <Text style={styles.label}>Remaining</Text>
-            <Text style={[styles.amount, { color: budget.limit - budget.spent >= 0 ? "#6BCB77" : "#E74C3C" }]}>
-              ₽{Math.max(0, budget.limit - budget.spent).toLocaleString()}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.progressSection}>
-          <View style={styles.progressBar}>
-            <Animated.View
-              style={[
-                styles.progressFill,
-                {
-                  width: progressWidth,
-                  backgroundColor: isOverBudget ? "#E74C3C" : budget.color,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.percentageText, { color: isOverBudget ? "#E74C3C" : "#666" }]}>
-            {Math.round(percentage)}%
-          </Text>
-        </View>
-
-        {isOverBudget && (
-          <View style={styles.warningBanner}>
-            <Text style={styles.warningText}>⚠️ Over Budget by ₽{Math.round(budget.spent - budget.limit)}</Text>
-          </View>
-        )}
-      </View>
-    );
+  const handleSave = () => {
+    const parsedLimit = Number(limitInput.replace(/[^0-9.]/g, ""));
+    if (!categoryName.trim() || !parsedLimit || parsedLimit <= 0) {
+      setErrorText("Enter a category name and valid peso limit.");
+      return;
+    }
+    addBudget(categoryName.trim(), Math.round(parsedLimit));
+    setCategoryName("");
+    setLimitInput("");
+    setErrorText("");
+    setShowAddModal(false);
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top"]}>
       <ScrollView
-        style={styles.scrollView}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Budget Preferences</Text>
-          <Text style={styles.headerSubtitle}>Set spending limits for your categories</Text>
+          <View>
+            <Text style={[styles.eyebrow, { color: theme.accent }]}>BUDGETING</Text>
+            <Text style={[styles.title, { color: theme.text }]}>Category Limits</Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setShowAddModal(true)}
+            activeOpacity={0.85}
+            style={[styles.addBtn, { backgroundColor: theme.accent }]}
+          >
+            <Feather name="plus" size={15} color={theme.accentInk} />
+            <Text style={[styles.addBtnText, { color: theme.accentInk }]}>Add</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Quick Stats */}
-        <View style={styles.statsContainer}>
-          <View style={[styles.statCard, { backgroundColor: "#E8F5FF" }]}>
-            <Text style={styles.statLabel}>Total Budget</Text>
-            <Text style={styles.statValue}>
-              ₽{budgets.reduce((sum, b) => sum + b.limit, 0).toLocaleString()}
-            </Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#FFF4E6" }]}>
-            <Text style={styles.statLabel}>Total Spent</Text>
-            <Text style={styles.statValue}>
-              ₽{budgets.reduce((sum, b) => sum + b.spent, 0).toLocaleString()}
-            </Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#E6F7F0" }]}>
-            <Text style={styles.statLabel}>Remaining</Text>
-            <Text style={styles.statValue}>
-              ₽{budgets.reduce((sum, b) => sum + (b.limit - b.spent), 0).toLocaleString()}
-            </Text>
-          </View>
-        </View>
-
-        {/* Budget Cards */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Budgets</Text>
-          <View style={styles.budgetsContainer}>
-            {budgets.map((budget, index) => renderBudgetCard(budget, index))}
-          </View>
-        </View>
-
-        {/* Alert Preferences */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notification Settings</Text>
-          <View style={styles.alertCard}>
-            <View style={styles.alertRow}>
-              <View style={styles.alertContent}>
-                <Text style={styles.alertTitle}>Low Balance Alert</Text>
-                <Text style={styles.alertDescription}>Notify when spending reaches 80%</Text>
-              </View>
-              <Switch
-                value={alerts.lowBalance}
-                onValueChange={(value) =>
-                  setAlerts({ ...alerts, lowBalance: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.alertRow}>
-              <View style={styles.alertContent}>
-                <Text style={styles.alertTitle}>Budget Exceeded Alert</Text>
-                <Text style={styles.alertDescription}>Notify when you exceed budget</Text>
-              </View>
-              <Switch
-                value={alerts.budgetExceeded}
-                onValueChange={(value) =>
-                  setAlerts({ ...alerts, budgetExceeded: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.alertRow}>
-              <View style={styles.alertContent}>
-                <Text style={styles.alertTitle}>Weekly Report</Text>
-                <Text style={styles.alertDescription}>Get a summary every Sunday</Text>
-              </View>
-              <Switch
-                value={alerts.weeklyReport}
-                onValueChange={(value) =>
-                  setAlerts({ ...alerts, weeklyReport: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Reset Button */}
-        <TouchableOpacity style={styles.resetButton}>
-          <Text style={styles.resetButtonText}>🔄 Reset All Budgets</Text>
-        </TouchableOpacity>
-
-        <View style={{ height: 100 }} />
-      </ScrollView>
-
-      {/* Add Budget Button */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={toggleAddModal}
-      >
-        <Text style={styles.fabText}>{showAddModal ? "✕" : "+"}</Text>
-      </TouchableOpacity>
-
-      {/* Add Budget Modal */}
-      {showAddModal && (
-        <Animated.View
+        {/* Summary pill row */}
+        <View
           style={[
-            styles.modalOverlay,
-            {
-              opacity: fadeAnim,
-            },
+            styles.summaryRow,
+            { backgroundColor: theme.surface, borderColor: theme.borderStrong },
           ]}
         >
-          <Animated.View
+          <View style={styles.summaryCol}>
+            <Text style={[styles.summaryLabel, { color: theme.muted }]}>TOTAL SPENT</Text>
+            <Text style={[styles.summaryValue, { color: theme.text }]}>
+              {formatPeso(totalSpent)}
+            </Text>
+          </View>
+          <View style={[styles.summaryDivider, { backgroundColor: theme.borderStrong }]} />
+          <View style={styles.summaryCol}>
+            <Text style={[styles.summaryLabel, { color: theme.muted }]}>ALLOCATED</Text>
+            <Text style={[styles.summaryValue, { color: theme.accent }]}>
+              {formatPeso(totalLimit)}
+            </Text>
+          </View>
+        </View>
+
+        {/* Category Limit Cards */}
+        <View style={styles.list}>
+          {budgets.map((budget) => {
+            if (!progressMap[budget.id]) {
+              progressMap[budget.id] = new Animated.Value(
+                Math.min(100, (budget.spent / Math.max(1, budget.limit)) * 100)
+              );
+            }
+            const pct = Math.min(100, Math.round((budget.spent / Math.max(1, budget.limit)) * 100));
+            const widthInterpolated = progressMap[budget.id].interpolate({
+              inputRange: [0, 100],
+              outputRange: ["0%", "100%"],
+            });
+
+            return (
+              <View
+                key={budget.id}
+                style={[
+                  styles.budgetCard,
+                  { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+                ]}
+              >
+                <View style={styles.budgetTopRow}>
+                  <Text style={[styles.budgetName, { color: theme.text }]}>
+                    {budget.category}
+                  </Text>
+                  <View style={styles.budgetRightMeta}>
+                    <Text style={[styles.budgetAmounts, { color: budget.color }]}>
+                      {formatPeso(budget.spent)} / {formatPeso(budget.limit)}
+                    </Text>
+                    {budgets.length > 1 && (
+                      <TouchableOpacity
+                        onPress={() => deleteBudget(budget.id)}
+                        hitSlop={8}
+                        accessibilityLabel={`Remove ${budget.category}`}
+                      >
+                        <Feather name="x" size={14} color={theme.muted} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+
+                <View style={[styles.track, { backgroundColor: theme.border }]}>
+                  <Animated.View
+                    style={[
+                      styles.fill,
+                      { width: widthInterpolated, backgroundColor: budget.color },
+                    ]}
+                  />
+                </View>
+
+                <View style={styles.budgetFooter}>
+                  <Text style={[styles.budgetFootText, { color: theme.muted }]}>
+                    {formatPeso(Math.max(0, budget.limit - budget.spent))} left
+                  </Text>
+                  <Text style={[styles.budgetFootText, { color: budget.color }]}>{pct}%</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        {/* Smart Alerts Card */}
+        <View
+          style={[
+            styles.alertsCard,
+            { backgroundColor: theme.surface, borderColor: theme.accentBorder },
+          ]}
+        >
+          <Text style={[styles.alertsEyebrow, { color: theme.accent }]}>SMART ALERTS</Text>
+
+          <View style={[styles.alertRow, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.alertLabel, { color: theme.textSecondary }]}>
+              Low balance warning
+            </Text>
+            <Switch
+              value={alerts.lowBalance}
+              onValueChange={() => toggleAlert("lowBalance")}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={alerts.lowBalance ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+
+          <View style={[styles.alertRow, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.alertLabel, { color: theme.textSecondary }]}>
+              Budget exceeded alert
+            </Text>
+            <Switch
+              value={alerts.budgetExceeded}
+              onValueChange={() => toggleAlert("budgetExceeded")}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={alerts.budgetExceeded ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+
+          <View style={[styles.alertRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+            <Text style={[styles.alertLabel, { color: theme.textSecondary }]}>
+              Weekly summary report
+            </Text>
+            <Switch
+              value={alerts.weeklyReport}
+              onValueChange={() => toggleAlert("weeklyReport")}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={alerts.weeklyReport ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Add Budget Modal */}
+      <Modal
+        visible={showAddModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAddModal(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowAddModal(false)}>
+          <Pressable
             style={[
-              styles.modalContent,
-              {
-                transform: [
-                  {
-                    translateY: slideAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [600, 0],
-                    }),
-                  },
-                ],
-              },
+              styles.modalCard,
+              { backgroundColor: theme.surfaceElevated, borderColor: theme.borderStrong },
             ]}
+            onPress={(e) => e.stopPropagation()}
           >
-            <Text style={styles.modalTitle}>Add New Budget</Text>
-
-            <TextInput
-              style={styles.input}
-              placeholder="Category (e.g., 🎬 Movies)"
-              placeholderTextColor="#999"
-              value={newBudget.category}
-              onChangeText={(text) =>
-                setNewBudget({ ...newBudget, category: text })
-              }
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Budget Limit (₽)"
-              placeholderTextColor="#999"
-              keyboardType="number-pad"
-              value={newBudget.limit}
-              onChangeText={(text) =>
-                setNewBudget({ ...newBudget, limit: text })
-              }
-            />
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={toggleAddModal}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={addNewBudget}
-              >
-                <Text style={styles.addButtonText}>Add Budget</Text>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>New Category Limit</Text>
+              <TouchableOpacity onPress={() => setShowAddModal(false)}>
+                <Feather name="x" size={20} color={theme.subtext} />
               </TouchableOpacity>
             </View>
-          </Animated.View>
-        </Animated.View>
-      )}
 
-      <NavBar onAddPress={() => console.log("Add pressed")} />
-    </View>
+            <Text style={[styles.inputLabel, { color: theme.subtext }]}>CATEGORY NAME</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.borderStrong,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="e.g. Groceries, Utilities"
+              placeholderTextColor={theme.muted}
+              value={categoryName}
+              onChangeText={setCategoryName}
+            />
+
+            <Text style={[styles.inputLabel, { color: theme.subtext }]}>MONTHLY LIMIT (₱)</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.borderStrong,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="5000"
+              placeholderTextColor={theme.muted}
+              keyboardType="numeric"
+              value={limitInput}
+              onChangeText={setLimitInput}
+            />
+
+            {!!errorText && (
+              <Text style={[styles.errorText, { color: theme.dangerText }]}>{errorText}</Text>
+            )}
+
+            <TouchableOpacity
+              onPress={handleSave}
+              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+            >
+              <Text style={[styles.primaryBtnText, { color: theme.accentInk }]}>
+                SAVE CATEGORY
+              </Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <NavBar />
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f9f9f9",
-  },
-  scrollView: {
-    flex: 1,
-    paddingBottom: 80,
+  safe: { flex: 1 },
+  scroll: { flex: 1 },
+  content: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 118,
   },
   header: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 20,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E8E8E8",
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: "#999",
-  },
-  statsContainer: {
     flexDirection: "row",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    marginBottom: 18,
   },
-  statLabel: {
+  eyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    marginBottom: 3,
+  },
+  title: {
+    fontSize: 27,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+  },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  addBtnText: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
-    color: "#666",
+    fontWeight: "700",
+  },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    marginBottom: 16,
+  },
+  summaryCol: {
+    flex: 1,
+  },
+  summaryDivider: {
+    width: 1,
+    height: 32,
+    marginHorizontal: 16,
+  },
+  summaryLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    letterSpacing: 1.2,
     marginBottom: 4,
   },
-  statValue: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#333",
+  summaryValue: {
+    fontSize: 19,
+    fontWeight: "800",
+    letterSpacing: -0.4,
   },
-  section: {
-    paddingHorizontal: 16,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 12,
-    color: "#333",
-  },
-  budgetsContainer: {
-    gap: 12,
+  list: {
+    gap: 11,
+    marginBottom: 16,
   },
   budgetCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
+    borderRadius: 18,
+    borderWidth: 1,
     padding: 16,
-    marginBottom: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
   },
-  cardHeader: {
+  budgetTopRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
-  },
-  categoryName: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#333",
-  },
-  deleteBtn: {
-    fontSize: 20,
-    color: "#E74C3C",
-  },
-  amountSection: {
-    flexDirection: "row",
     justifyContent: "space-between",
+    gap: 8,
     marginBottom: 12,
   },
-  label: {
-    fontSize: 11,
-    color: "#999",
-    marginBottom: 2,
+  budgetName: {
+    fontSize: 15,
+    fontWeight: "700",
+    flexShrink: 1,
   },
-  amount: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#333",
-  },
-  progressSection: {
+  budgetRightMeta: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  progressBar: {
-    flex: 1,
-    height: 6,
-    backgroundColor: "#E8E8E8",
-    borderRadius: 3,
+  budgetAmounts: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  track: {
+    height: 9,
+    borderRadius: 5,
     overflow: "hidden",
   },
-  progressFill: {
+  fill: {
     height: "100%",
-    borderRadius: 3,
+    borderRadius: 5,
   },
-  percentageText: {
-    fontSize: 12,
-    fontWeight: "600",
-    minWidth: 35,
-    textAlign: "right",
+  budgetFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
   },
-  warningBanner: {
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: "#FFE8E8",
-    borderRadius: 6,
-    borderLeftWidth: 3,
-    borderLeftColor: "#E74C3C",
+  budgetFootText: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
   },
-  warningText: {
-    fontSize: 12,
-    color: "#E74C3C",
-    fontWeight: "500",
+  alertsCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
   },
-  alertCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+  alertsEyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    marginBottom: 10,
   },
   alertRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    justifyContent: "space-between",
+    paddingVertical: 11,
+    borderBottomWidth: 1,
   },
-  alertContent: {
-    flex: 1,
-  },
-  alertTitle: {
+  alertLabel: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#333",
-    marginBottom: 4,
   },
-  alertDescription: {
-    fontSize: 12,
-    color: "#999",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#E8E8E8",
-  },
-  fab: {
-    position: "absolute",
-    bottom: 100,
-    right: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#5856D6",
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(6, 10, 15, 0.78)",
     justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    alignSelf: "center",
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22,
+  },
+  modalHeader: {
+    flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  fabText: {
-    fontSize: 28,
-    color: "#fff",
-    fontWeight: "300",
-  },
-  resetButton: {
-    marginHorizontal: 16,
-    marginBottom: 24,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    backgroundColor: "#fff",
-    borderWidth: 2,
-    borderColor: "#5856D6",
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  resetButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#5856D6",
-  },
-  modalOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-    zIndex: 100,
-  },
-  modalContent: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 30,
+    justifyContent: "space-between",
+    marginBottom: 18,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 20,
-    textAlign: "center",
+    fontSize: 19,
+    fontWeight: "800",
+  },
+  inputLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.2,
+    marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#E8E8E8",
-    borderRadius: 10,
-    paddingHorizontal: 16,
+    borderRadius: 12,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: 15,
+    marginBottom: 14,
+  },
+  errorText: {
+    fontSize: 12,
     marginBottom: 12,
-    color: "#333",
   },
-  modalButtons: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 20,
-  },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: "#E8E8E8",
-    borderRadius: 10,
+  primaryBtn: {
+    borderRadius: 999,
+    paddingVertical: 14,
     alignItems: "center",
+    marginTop: 4,
   },
-  cancelButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#666",
-  },
-  addButton: {
-    flex: 1,
-    paddingVertical: 12,
-    backgroundColor: "#5856D6",
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  addButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#fff",
+  primaryBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.4,
   },
 });
-
-export default BudgetingPreferences;

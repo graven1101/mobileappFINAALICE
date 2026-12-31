@@ -1,172 +1,228 @@
-import { useNavigation } from "@react-navigation/native";
-import React from "react";
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { useTheme } from "../context/ThemeContext";
+import { Fonts } from "../constants/theme";
 
-export default function SignIn() {
-  const navigation = useNavigation();
-  const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState("");
+export default function SignInScreen() {
+  const router = useRouter();
+  const { theme } = useTheme();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#fff" }}>
-      <ScrollView
-        style={{ flex: 1 }}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top", "bottom"]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Header */}
-        <View style={{ paddingTop: 40, paddingBottom: 40, alignItems: "center" }}>
-          <Text style={{ fontSize: 32, fontWeight: "700", color: "#5856D6" }}>
-            Budget Tracker
-          </Text>
-        </View>
-
-        {/* Welcome Section */}
-        <View
-          style={{
-            paddingHorizontal: 24,
-            paddingBottom: 32,
-            alignItems: "center",
-          }}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={{ fontSize: 28, fontWeight: "600", marginBottom: 12 }}>
-            Welcome!
-          </Text>
-          <Text style={{ fontSize: 16, color: "#666", textAlign: "center" }}>
-            Please sign in to continue to your account.
-          </Text>
-        </View>
-
-        {/* Sign In Form */}
-        <View style={{ paddingHorizontal: 24 }}>
-          {/* Email Section */}
-          <View style={{ marginBottom: 24 }}>
-            <Text
-              style={{
-                fontSize: 16,
-                fontWeight: "500",
-                marginBottom: 8,
-                color: "#333",
-              }}
+          {/* Brand */}
+          <View style={styles.brandBlock}>
+            <View
+              style={[
+                styles.logoBadge,
+                { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder },
+              ]}
             >
-              Sign In
-            </Text>
-          </View>
-
-          {/* Email Input */}
-          <View style={{ marginBottom: 16 }}>
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: "500",
-                marginBottom: 8,
-                color: "#333",
-              }}
-            >
-              Email
-            </Text>
-            <TextInput
-              style={{
-                borderWidth: 1,
-                borderColor: "#E8E8E8",
-                borderRadius: 8,
-                paddingHorizontal: 12,
-                paddingVertical: 12,
-                fontSize: 16,
-                color: "#333",
-              }}
-              placeholder="Email address"
-              placeholderTextColor="#999"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-          </View>
-
-          {/* Password Input */}
-          <View style={{ marginBottom: 24 }}>
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: "500",
-                marginBottom: 8,
-                color: "#333",
-              }}
-            >
-              Password
-            </Text>
-            <TextInput
-              style={{
-                borderWidth: 1,
-                borderColor: "#E8E8E8",
-                borderRadius: 8,
-                paddingHorizontal: 12,
-                paddingVertical: 12,
-                fontSize: 16,
-                color: "#333",
-              }}
-              placeholder="Password"
-              placeholderTextColor="#999"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-          </View>
-
-          {/* Sign In Button */}
-          <TouchableOpacity
-            onPress={() => navigation.navigate("home")}
-            style={{
-              backgroundColor: "#5856D6",
-              paddingVertical: 14,
-              borderRadius: 8,
-              alignItems: "center",
-              marginBottom: 20,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text style={{ fontSize: 16, color: "#fff" }}>⇨</Text>
-              <Text style={{ fontSize: 16, fontWeight: "600", color: "#fff" }}>
-                Sign In
+              <Text style={[styles.logoText, { color: theme.text }]}>
+                R<Text style={{ color: theme.accent }}>G</Text>
               </Text>
             </View>
-          </TouchableOpacity>
+            <Text style={[styles.eyebrow, { color: theme.accent }]}>PERSONAL FINANCE</Text>
+            <Text style={[styles.brandTitle, { color: theme.text }]}>
+              Budget <Text style={{ color: theme.accent }}>Tracker.</Text>
+            </Text>
+            <Text style={[styles.brandSub, { color: theme.subtext }]}>
+              Track spending analytics, category limits, savings goals &amp; cards.
+            </Text>
+          </View>
 
-          {/* Forgot Links */}
-          <View style={{ alignItems: "center", marginBottom: 32 }}>
-            <TouchableOpacity style={{ marginBottom: 8 }}>
-              <Text style={{ fontSize: 14, color: "#5856D6" }}>
-                🔗 Forgot Password?
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity>
-              <Text style={{ fontSize: 14, color: "#5856D6" }}>
-                Forgot Email?
-              </Text>
+          {/* Form Card */}
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+            ]}
+          >
+            <Text style={[styles.formTitle, { color: theme.text }]}>Welcome back</Text>
+            <Text style={[styles.formSub, { color: theme.subtext }]}>
+              Sign in to continue to your dashboard.
+            </Text>
+
+            <Text style={[styles.label, { color: theme.subtext }]}>EMAIL ADDRESS</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.borderStrong,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="graven1101@gmail.com"
+              placeholderTextColor={theme.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={email}
+              onChangeText={setEmail}
+            />
+
+            <Text style={[styles.label, { color: theme.subtext }]}>PASSWORD</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.canvasDeep,
+                  borderColor: theme.borderStrong,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="Enter password"
+              placeholderTextColor={theme.muted}
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <TouchableOpacity
+              onPress={() => router.replace("/home")}
+              activeOpacity={0.86}
+              accessibilityRole="button"
+              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+            >
+              <Text style={[styles.primaryBtnText, { color: theme.accentInk }]}>SIGN IN</Text>
             </TouchableOpacity>
           </View>
 
           {/* Sign Up Link */}
-          <View
-            style={{
-              alignItems: "center",
-              paddingTop: 24,
-              borderTopWidth: 1,
-              borderTopColor: "#E8E8E8",
-            }}
-          >
-            <Text style={{ fontSize: 14, color: "#666", marginBottom: 8 }}>
-              Don't have an account?
+          <View style={styles.footerRow}>
+            <Text style={[styles.footerText, { color: theme.subtext }]}>
+              Don&apos;t have an account?{" "}
             </Text>
-            <TouchableOpacity onPress={() => navigation.navigate("signUP")}>
-              <Text style={{ fontSize: 14, fontWeight: "600", color: "#5856D6" }}>
-                👤 Sign Up
-              </Text>
+            <TouchableOpacity onPress={() => router.push("/signUP")}>
+              <Text style={[styles.footerLink, { color: theme.accent }]}>Create Account</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </ScrollView>
-    </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  flex: { flex: 1 },
+  content: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 22,
+    paddingVertical: 32,
+  },
+  brandBlock: {
+    alignItems: "center",
+    marginBottom: 28,
+  },
+  logoBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  logoText: {
+    fontSize: 26,
+    fontWeight: "800",
+    letterSpacing: -1,
+  },
+  eyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 2,
+    marginBottom: 8,
+  },
+  brandTitle: {
+    fontSize: 34,
+    fontWeight: "800",
+    letterSpacing: -1,
+    marginBottom: 8,
+  },
+  brandSub: {
+    fontSize: 13.5,
+    textAlign: "center",
+    lineHeight: 20,
+    maxWidth: 300,
+  },
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 22,
+    marginBottom: 20,
+  },
+  formTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  formSub: {
+    fontSize: 13,
+    marginBottom: 20,
+  },
+  label: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.3,
+    marginBottom: 7,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 15,
+    marginBottom: 16,
+  },
+  primaryBtn: {
+    borderRadius: 999,
+    paddingVertical: 15,
+    alignItems: "center",
+    marginTop: 6,
+  },
+  primaryBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12.5,
+    fontWeight: "700",
+    letterSpacing: 1.6,
+  },
+  footerRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  footerText: {
+    fontSize: 13.5,
+  },
+  footerLink: {
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+});

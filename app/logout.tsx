@@ -1,756 +1,251 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
-  View,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
-  ScrollView,
-  Animated,
-  Switch,
-  StyleSheet,
-  Alert,
-  Image,
+  View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { Feather } from "@expo/vector-icons";
 import NavBar from "../components/NavBar";
+import { useTheme } from "../context/ThemeContext";
+import { formatPeso, useFinance } from "../context/FinanceContext";
+import { Fonts } from "../constants/theme";
 
-const LogoutScreen = () => {
+export default function LogoutScreen() {
   const router = useRouter();
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [dataOptions, setDataOptions] = useState({
-    clearCache: true,
-    clearCookies: true,
-    keepBackup: true,
-  });
+  const { theme } = useTheme();
+  const { transactions, totalSpent, cards, profile } = useFinance();
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.8)).current;
-
-  const sessionInfo = {
-    lastLogin: "Today at 9:42 AM",
-    sessionDuration: "2 hours 15 minutes",
-    deviceName: "iPhone 14 Pro",
-    location: "New Delhi, India",
-    ipAddress: "192.168.1.1",
-  };
-
-  const accountStats = {
-    totalTransactions: 247,
-    totalSpent: 850000,
-    accountAge: "2 years",
-    connectedCards: 3,
-  };
-
-  const toggleConfirmation = () => {
-    if (!showConfirmation) {
-      setShowConfirmation(true);
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 0.8,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start(() => setShowConfirmation(false));
-    }
-  };
-
-  const handleLogout = () => {
-    Alert.alert("Logging out", "You have been successfully logged out.", [
-      {
-        text: "OK",
-        onPress: () => {
-          router.push("/");
-        },
-      },
-    ]);
-  };
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [clearCache, setClearCache] = useState(true);
+  const [keepBackup, setKeepBackup] = useState(true);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top"]}>
       <ScrollView
-        style={styles.scrollView}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Account Settings</Text>
-          <Text style={styles.headerSubtitle}>Manage your account and session</Text>
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Feather name="arrow-left" size={20} color={theme.text} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Sign Out</Text>
+          <View style={{ width: 40 }} />
         </View>
 
-        {/* Account Summary */}
-        <View style={styles.section}>
-          <View style={styles.accountCard}>
-            <View style={styles.accountHeader}>
-              <Image
-                source={require("../assets/images/react-logo.png")}
-                style={styles.accountAvatar}
-              />
-              <View style={styles.accountInfo}>
-                <Text style={styles.accountName}>Allen Kalbo</Text>
-                <Text style={styles.accountEmail}>allen.kalbo@email.com</Text>
-              </View>
-            </View>
-
-            <View style={styles.accountStats}>
-              <View style={styles.statBox}>
-                <Text style={styles.statEmoji}>💳</Text>
-                <Text style={styles.statValue}>{accountStats.connectedCards}</Text>
-                <Text style={styles.statLabel}>Cards</Text>
-              </View>
-              <View style={styles.statBox}>
-                <Text style={styles.statEmoji}>💰</Text>
-                <Text style={styles.statValue}>₽{(accountStats.totalSpent / 100000).toFixed(1)}K</Text>
-                <Text style={styles.statLabel}>Total Spent</Text>
-              </View>
-              <View style={styles.statBox}>
-                <Text style={styles.statEmoji}>📊</Text>
-                <Text style={styles.statValue}>{accountStats.totalTransactions}</Text>
-                <Text style={styles.statLabel}>Transactions</Text>
-              </View>
-              <View style={styles.statBox}>
-                <Text style={styles.statEmoji}>📅</Text>
-                <Text style={styles.statValue}>{accountStats.accountAge}</Text>
-                <Text style={styles.statLabel}>Account Age</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Current Session */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Current Session</Text>
-          <View style={styles.sessionCard}>
-            <View style={styles.sessionRow}>
-              <View style={styles.sessionIcon}>
-                <Text style={styles.sessionIconText}>📱</Text>
-              </View>
-              <View style={styles.sessionContent}>
-                <Text style={styles.sessionLabel}>Device</Text>
-                <Text style={styles.sessionValue}>{sessionInfo.deviceName}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.sessionRow}>
-              <View style={styles.sessionIcon}>
-                <Text style={styles.sessionIconText}>🕐</Text>
-              </View>
-              <View style={styles.sessionContent}>
-                <Text style={styles.sessionLabel}>Last Login</Text>
-                <Text style={styles.sessionValue}>{sessionInfo.lastLogin}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.sessionRow}>
-              <View style={styles.sessionIcon}>
-                <Text style={styles.sessionIconText}>⏱️</Text>
-              </View>
-              <View style={styles.sessionContent}>
-                <Text style={styles.sessionLabel}>Session Duration</Text>
-                <Text style={styles.sessionValue}>{sessionInfo.sessionDuration}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.sessionRow}>
-              <View style={styles.sessionIcon}>
-                <Text style={styles.sessionIconText}>📍</Text>
-              </View>
-              <View style={styles.sessionContent}>
-                <Text style={styles.sessionLabel}>Location</Text>
-                <Text style={styles.sessionValue}>{sessionInfo.location}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.sessionRow}>
-              <View style={styles.sessionIcon}>
-                <Text style={styles.sessionIconText}>🌐</Text>
-              </View>
-              <View style={styles.sessionContent}>
-                <Text style={styles.sessionLabel}>IP Address</Text>
-                <Text style={styles.sessionValue}>{sessionInfo.ipAddress}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Data Management */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Data Management</Text>
-          <View style={styles.dataCard}>
-            <View style={styles.dataRow}>
-              <View style={styles.dataContent}>
-                <Text style={styles.dataTitle}>Clear Cache</Text>
-                <Text style={styles.dataDescription}>Remove temporary files to free up space</Text>
-              </View>
-              <Switch
-                value={dataOptions.clearCache}
-                onValueChange={(value) =>
-                  setDataOptions({ ...dataOptions, clearCache: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.dataRow}>
-              <View style={styles.dataContent}>
-                <Text style={styles.dataTitle}>Clear Cookies & Sessions</Text>
-                <Text style={styles.dataDescription}>
-                  Remove stored authentication data
-                </Text>
-              </View>
-              <Switch
-                value={dataOptions.clearCookies}
-                onValueChange={(value) =>
-                  setDataOptions({ ...dataOptions, clearCookies: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.dataRow}>
-              <View style={styles.dataContent}>
-                <Text style={styles.dataTitle}>Keep Backup</Text>
-                <Text style={styles.dataDescription}>
-                  Save encrypted backup before logout
-                </Text>
-              </View>
-              <Switch
-                value={dataOptions.keepBackup}
-                onValueChange={(value) =>
-                  setDataOptions({ ...dataOptions, keepBackup: value })
-                }
-                trackColor={{ false: "#ddd", true: "#5856D6" }}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Security Tips */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Security Tips</Text>
-          <View style={styles.tipsContainer}>
-            <View style={styles.tipCard}>
-              <Text style={styles.tipIcon}>🔐</Text>
-              <Text style={styles.tipTitle}>Use Strong Passwords</Text>
-              <Text style={styles.tipText}>Update your password regularly</Text>
-            </View>
-
-            <View style={styles.tipCard}>
-              <Text style={styles.tipIcon}>📱</Text>
-              <Text style={styles.tipTitle}>Two-Factor Authentication</Text>
-              <Text style={styles.tipText}>Enable 2FA for added security</Text>
-            </View>
-
-            <View style={styles.tipCard}>
-              <Text style={styles.tipIcon}>🔔</Text>
-              <Text style={styles.tipTitle}>Monitor Sessions</Text>
-              <Text style={styles.tipText}>Check active sessions regularly</Text>
-            </View>
-
-            <View style={styles.tipCard}>
-              <Text style={styles.tipIcon}>⚠️</Text>
-              <Text style={styles.tipTitle}>Report Issues</Text>
-              <Text style={styles.tipText}>Notify us of suspicious activity</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <View style={styles.actionGrid}>
-            <TouchableOpacity style={styles.actionCard}>
-              <Text style={styles.actionEmoji}>📥</Text>
-              <Text style={styles.actionText}>Download Data</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionCard}>
-              <Text style={styles.actionEmoji}>🗑️</Text>
-              <Text style={styles.actionText}>Delete Account</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionCard}>
-              <Text style={styles.actionEmoji}>📞</Text>
-              <Text style={styles.actionText}>Contact Support</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionCard}>
-              <Text style={styles.actionEmoji}>📋</Text>
-              <Text style={styles.actionText}>View Terms</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={{ height: 100 }} />
-      </ScrollView>
-
-      {/* Logout Button */}
-      <View style={styles.logoutButtonContainer}>
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={toggleConfirmation}
-        >
-          <Text style={styles.logoutButtonText}>👋 Logout</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Logout Confirmation Modal */}
-      {showConfirmation && (
-        <Animated.View
+        {/* Session Card */}
+        <View
           style={[
-            styles.confirmationOverlay,
-            {
-              opacity: fadeAnim,
-            },
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.borderStrong },
           ]}
         >
-          <Animated.View
+          <Text style={[styles.eyebrow, { color: theme.accent }]}>ACTIVE SESSION</Text>
+          <Text style={[styles.name, { color: theme.text }]}>{profile.name}</Text>
+          <Text style={[styles.meta, { color: theme.subtext }]}>
+            {profile.location} · Mobile App
+          </Text>
+
+          <View style={styles.statsGrid}>
+            <View style={[styles.statBox, { backgroundColor: theme.canvasDeep, borderColor: theme.border }]}>
+              <Text style={[styles.statValue, { color: theme.accent }]}>{transactions.length}</Text>
+              <Text style={[styles.statLabel, { color: theme.muted }]}>TRANSACTIONS</Text>
+            </View>
+            <View style={[styles.statBox, { backgroundColor: theme.canvasDeep, borderColor: theme.border }]}>
+              <Text style={[styles.statValue, { color: theme.text }]}>{formatPeso(totalSpent)}</Text>
+              <Text style={[styles.statLabel, { color: theme.muted }]}>SPENT</Text>
+            </View>
+            <View style={[styles.statBox, { backgroundColor: theme.canvasDeep, borderColor: theme.border }]}>
+              <Text style={[styles.statValue, { color: theme.secondary }]}>{cards.length}</Text>
+              <Text style={[styles.statLabel, { color: theme.muted }]}>CARDS</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Sign Out Options */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+          ]}
+        >
+          <Text style={[styles.eyebrow, { color: theme.subtext }]}>BEFORE YOU GO</Text>
+          <View style={[styles.switchRow, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.switchLabel, { color: theme.textSecondary }]}>Clear local cache</Text>
+            <Switch
+              value={clearCache}
+              onValueChange={setClearCache}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={clearCache ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+          <View style={[styles.switchRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+            <Text style={[styles.switchLabel, { color: theme.textSecondary }]}>Keep data backup</Text>
+            <Switch
+              value={keepBackup}
+              onValueChange={setKeepBackup}
+              trackColor={{ false: theme.switchTrackOff, true: theme.accent }}
+              thumbColor={keepBackup ? theme.accentInk : theme.switchThumbOff}
+            />
+          </View>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => setShowConfirm(true)}
+          activeOpacity={0.86}
+          style={[styles.dangerBtn, { backgroundColor: theme.danger }]}
+        >
+          <Feather name="log-out" size={16} color="#ffffff" />
+          <Text style={styles.dangerBtnText}>SIGN OUT NOW</Text>
+        </TouchableOpacity>
+      </ScrollView>
+
+      <Modal
+        visible={showConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowConfirm(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowConfirm(false)}>
+          <Pressable
             style={[
-              styles.confirmationContent,
-              {
-                transform: [
-                  {
-                    scale: scaleAnim,
-                  },
-                ],
-                opacity: fadeAnim,
-              },
+              styles.modalCard,
+              { backgroundColor: theme.surfaceElevated, borderColor: theme.borderStrong },
             ]}
+            onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.confirmationIconContainer}>
-              <Text style={styles.confirmationIcon}>👋</Text>
-            </View>
-
-            <Text style={styles.confirmationTitle}>Confirm Logout?</Text>
-            <Text style={styles.confirmationMessage}>
-              You will be logged out from your account. Make sure you have all
-              your important data backed up.
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Confirm Sign Out</Text>
+            <Text style={[styles.modalBody, { color: theme.subtext }]}>
+              You will be returned to the sign-in screen. You can sign back in anytime.
             </Text>
-
-            <View style={styles.confirmationWarning}>
-              <Text style={styles.warningIcon}>⚠️</Text>
-              <View>
-                <Text style={styles.warningTitle}>Important</Text>
-                <Text style={styles.warningText}>
-                  You'll need to log in again to access your account.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.confirmationButtons}>
+            <View style={styles.modalActions}>
               <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={toggleConfirmation}
+                onPress={() => setShowConfirm(false)}
+                style={[styles.cancelBtn, { borderColor: theme.borderStrong }]}
               >
-                <Text style={styles.cancelBtnText}>Keep Logged In</Text>
+                <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={handleLogout}
+                onPress={() => {
+                  setShowConfirm(false);
+                  router.replace("/");
+                }}
+                style={[styles.confirmBtn, { backgroundColor: theme.danger }]}
               >
-                <Text style={styles.confirmBtnText}>Yes, Logout</Text>
+                <Text style={styles.confirmText}>Sign Out</Text>
               </TouchableOpacity>
             </View>
-          </Animated.View>
-        </Animated.View>
-      )}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
-      
-    </View>
+      <NavBar />
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f9f9f9",
+  safe: { flex: 1 },
+  scroll: { flex: 1 },
+  content: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 118,
   },
-  scrollView: {
-    flex: 1,
-    paddingBottom: 100,
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 20,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E8E8E8",
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: "#999",
-  },
-  section: {
-    paddingHorizontal: 16,
-    marginBottom: 24,
-    marginTop: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 12,
-    color: "#333",
-  },
-  accountCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  accountHeader: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 20,
   },
-  accountAvatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    marginRight: 16,
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  accountInfo: {
-    flex: 1,
-  },
-  accountName: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 2,
-  },
-  accountEmail: {
-    fontSize: 13,
-    color: "#999",
-  },
-  accountStats: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
-  },
+  headerTitle: { fontSize: 19, fontWeight: "800" },
+  card: { borderRadius: 22, borderWidth: 1, padding: 20, marginBottom: 16 },
+  eyebrow: { fontFamily: Fonts.mono, fontSize: 10.5, letterSpacing: 1.4, marginBottom: 8 },
+  name: { fontSize: 22, fontWeight: "800", marginBottom: 4 },
+  meta: { fontFamily: Fonts.mono, fontSize: 11.5, marginBottom: 16 },
+  statsGrid: { flexDirection: "row", gap: 8 },
   statBox: {
     flex: 1,
-    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
     paddingVertical: 12,
-    backgroundColor: "#F0ECFF",
-    borderRadius: 12,
-  },
-  statEmoji: {
-    fontSize: 20,
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: "#999",
-  },
-  sessionCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  sessionRow: {
-    flexDirection: "row",
+    paddingHorizontal: 8,
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
   },
-  sessionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: "#F0ECFF",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  sessionIconText: {
-    fontSize: 20,
-  },
-  sessionContent: {
-    flex: 1,
-  },
-  sessionLabel: {
-    fontSize: 12,
-    color: "#999",
-    marginBottom: 2,
-  },
-  sessionValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#333",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#E8E8E8",
-  },
-  dataCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  dataRow: {
+  statValue: { fontSize: 14, fontWeight: "800", marginBottom: 3 },
+  statLabel: { fontFamily: Fonts.mono, fontSize: 9, letterSpacing: 0.8 },
+  switchRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
-  dataContent: {
+  switchLabel: { fontSize: 14, fontWeight: "600" },
+  dangerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 999,
+    paddingVertical: 15,
+    marginTop: 6,
+  },
+  dangerBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12.5,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+    color: "#ffffff",
+  },
+  modalBackdrop: {
     flex: 1,
-  },
-  dataTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#333",
-    marginBottom: 4,
-  },
-  dataDescription: {
-    fontSize: 12,
-    color: "#999",
-  },
-  tipsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  tipCard: {
-    width: "48%",
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  tipIcon: {
-    fontSize: 24,
-    marginBottom: 8,
-  },
-  tipTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#333",
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  tipText: {
-    fontSize: 11,
-    color: "#999",
-    textAlign: "center",
-  },
-  actionGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  actionCard: {
-    width: "48%",
-    paddingVertical: 18,
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  actionEmoji: {
-    fontSize: 28,
-    marginBottom: 8,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#333",
-    textAlign: "center",
-  },
-  logoutButtonContainer: {
-    position: "absolute",
-    bottom: 80,
-    left: 16,
-    right: 16,
-  },
-  logoutButton: {
-    paddingVertical: 16,
-    backgroundColor: "#E74C3C",
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: "#E74C3C",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  logoutButtonText: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#fff",
-  },
-  confirmationOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: "rgba(6, 10, 15, 0.78)",
     justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-    paddingHorizontal: 20,
+    padding: 20,
   },
-  confirmationContent: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-    alignItems: "center",
+  modalCard: {
     width: "100%",
+    maxWidth: 380,
+    alignSelf: "center",
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22,
   },
-  confirmationIconContainer: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: "#FFE8E8",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  confirmationIcon: {
-    fontSize: 36,
-  },
-  confirmationTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 12,
-  },
-  confirmationMessage: {
-    fontSize: 14,
-    color: "#666",
-    textAlign: "center",
-    marginBottom: 16,
-    lineHeight: 20,
-  },
-  confirmationWarning: {
-    flexDirection: "row",
-    backgroundColor: "#FFF5F5",
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 20,
-    borderLeftWidth: 3,
-    borderLeftColor: "#E74C3C",
-    alignItems: "flex-start",
-  },
-  warningIcon: {
-    fontSize: 18,
-    marginRight: 12,
-    marginTop: 2,
-  },
-  warningTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#E74C3C",
-    marginBottom: 2,
-  },
-  warningText: {
-    fontSize: 12,
-    color: "#999",
-  },
-  confirmationButtons: {
-    flexDirection: "row",
-    gap: 12,
-    width: "100%",
-  },
+  modalTitle: { fontSize: 19, fontWeight: "800", marginBottom: 8 },
+  modalBody: { fontSize: 13.5, lineHeight: 20, marginBottom: 20 },
+  modalActions: { flexDirection: "row", gap: 10 },
   cancelBtn: {
     flex: 1,
-    paddingVertical: 12,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#E8E8E8",
-    borderRadius: 10,
+    paddingVertical: 12,
     alignItems: "center",
   },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#666",
-  },
+  cancelText: { fontSize: 14, fontWeight: "600" },
   confirmBtn: {
     flex: 1,
+    borderRadius: 999,
     paddingVertical: 12,
-    backgroundColor: "#E74C3C",
-    borderRadius: 10,
     alignItems: "center",
   },
-  confirmBtnText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#fff",
-  },
+  confirmText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
 });
-
-export default LogoutScreen;

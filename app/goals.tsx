@@ -1,129 +1,215 @@
-import { useNavigation } from "@react-navigation/native";
-import { ScrollView, Text, TouchableOpacity, View, Animated } from "react-native";
-import { useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
+import {
+  Animated,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import NavBar from "../components/NavBar";
+import { useTheme } from "../context/ThemeContext";
+import { formatPeso, useFinance } from "../context/FinanceContext";
+import { Fonts } from "../constants/theme";
 
-export default function Index() {
-  const navigation = useNavigation();
-  const goals = [
-    { name: "Emergencyswqqedes Fund", target: "₽10,000", saved: "$3,500", percentage: 35 },
-    { name: "Vacation to Bali", target: "₽5,000", saved: "$1,200", percentage: 24 },
-    { name: "New Lswwwwwwwwwwwwwaptop", target: "₽1,500", saved: "$750", percentage: 50 },
-      { name: "Emergency Fund", target: "₽10,000", saved: "$3,500", percentage: 35 },
-    { name: "Vacation to Bali", target: "₽5,000", saved: "$1,200", percentage: 24 },
-    { name: "New Lswwwwwwwwwwsdfsdfsdsdwwwwaptop", target: "₽1,500", saved: "$750", percentage: 50 },
-  ];
+export default function GoalsScreen() {
+  const router = useRouter();
+  const { theme } = useTheme();
+  const { goals } = useFinance();
 
-  // Create animated values for each goal's progress bar
-  const progressAnimations = useRef(
-    goals.map(() => new Animated.Value(0))
-  ).current;
+  const progressMap = useRef<Record<string, Animated.Value>>({}).current;
 
   useEffect(() => {
-    // Animate all progress bars with staggered effect
-    Animated.stagger(
-      100,
-      progressAnimations.map((animation, idx) =>
-        Animated.timing(animation, {
-          toValue: goals[idx].percentage,
-          duration: 1500,
-          useNativeDriver: false,
-        })
-      )
-    ).start();
-  }, [progressAnimations, goals]);
+    const animations = goals.map((g) => {
+      if (!progressMap[g.id]) {
+        progressMap[g.id] = new Animated.Value(0);
+      }
+      const pct = Math.min(100, (g.saved / Math.max(1, g.target)) * 100);
+      return Animated.timing(progressMap[g.id], {
+        toValue: pct,
+        duration: 900,
+        useNativeDriver: false,
+      });
+    });
+    Animated.stagger(90, animations).start();
+  }, [goals, progressMap]);
 
-  
+  const totalSaved = goals.reduce((s, g) => s + g.saved, 0);
+  const totalTarget = goals.reduce((s, g) => s + g.target, 0);
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#fff" }}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={["top"]}>
       <ScrollView
-        style={{ flex: 1, paddingBottom: 80 }}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={{ paddingTop: 20, paddingBottom: 24, alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#E8E8E8" }}>
-          <Text style={{ fontSize: 24, fontWeight: "600" }}>Goals</Text>
-        </View>
-
-        {/* My Goals Section */}
-        <View style={{ margin: 16, backgroundColor: "#F0F0FF", padding: 20, borderRadius: 12 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <Text style={{ fontSize: 18, fontWeight: "600" }}>My Goals</Text>
-            <TouchableOpacity>
-              <Text style={{ color: "#5856D6", fontSize: 14, fontWeight: "500" }}>View All →</Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={{ fontSize: 14, color: "#666", marginBottom: 16, lineHeight: 20 }}>
-            Set clear financial targets, track your progress, and stay motivated to achieve your dreams.
+        <View style={styles.header}>
+          <Text style={[styles.eyebrow, { color: theme.secondary }]}>SAVINGS</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Savings Goals</Text>
+          <Text style={[styles.subtitle, { color: theme.subtext }]}>
+            Saved {formatPeso(totalSaved)} of {formatPeso(totalTarget)} across {goals.length} active targets
           </Text>
-          <TouchableOpacity 
-            onPress={() => navigation.navigate("addGoals")}
-            style={{ backgroundColor: "#5856D6", paddingVertical: 14, borderRadius: 8, alignItems: "center" }}>
-            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>+ Add New Goal</Text>
-          </TouchableOpacity>
         </View>
 
-        {/* My Existing Goals */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 294 }}>
-          <Text style={{ fontSize: 18, fontWeight: "600", marginBottom: 16 }}>My Existing Goals</Text>
-
-          {goals.map((goal, idx) => {
-            const progressWidth = progressAnimations[idx].interpolate({
+        {/* Goal Cards */}
+        <View style={styles.list}>
+          {goals.map((goal) => {
+            const pct = Math.min(100, Math.round((goal.saved / Math.max(1, goal.target)) * 100));
+            if (!progressMap[goal.id]) {
+              progressMap[goal.id] = new Animated.Value(pct);
+            }
+            const widthInterpolated = progressMap[goal.id].interpolate({
               inputRange: [0, 100],
               outputRange: ["0%", "100%"],
             });
+            const accentColor = goal.color === "#7ac6ff" ? theme.secondary : theme.accent;
+            const isHighlighted = goal.color !== "#7ac6ff";
 
             return (
               <View
-                key={idx}
-                style={{
-                  backgroundColor: "#fff",
-                  borderWidth: 1,
-                  borderColor: "#E8E8E8",
-                  borderRadius: 12,
-                  padding: 16,
-                  marginBottom: 12,
-                }}
+                key={goal.id}
+                style={[
+                  styles.goalCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: isHighlighted ? theme.accentBorder : theme.borderStrong,
+                  },
+                ]}
               >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                  <Text style={{ fontSize: 16, fontWeight: "600" }}>{goal.name}</Text>
-                  <Text style={{ fontSize: 16, fontWeight: "600", color: "#333" }}>{goal.target}</Text>
+                <View style={styles.goalTopRow}>
+                  <Text
+                    style={[
+                      styles.goalTag,
+                      { color: isHighlighted ? theme.accent : theme.subtext },
+                    ]}
+                  >
+                    {goal.tag}
+                  </Text>
+                  <Text style={[styles.goalPercent, { color: accentColor }]}>{pct}%</Text>
                 </View>
 
-                <View style={{ marginBottom: 12 }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
-                    <Text style={{ fontSize: 13, color: "#666" }}>Saved: {goal.saved}</Text>
-                    <Text style={{ fontSize: 13, color: "#666" }}>{goal.percentage}%</Text>
-                  </View>
-                  <View style={{ height: 8, backgroundColor: "#E8E8E8", borderRadius: 4, overflow: "hidden" }}>
-                    <Animated.View
-                      style={{
-                        height: "100%",
-                        width: progressWidth,
-                        backgroundColor: "#5856D6",
-                        borderRadius: 4,
-                      }}
-                    />
-                  </View>
-                </View>
+                <Text style={[styles.goalName, { color: theme.text }]}>{goal.name}</Text>
+                <Text style={[styles.goalSaved, { color: theme.subtext }]}>
+                  Saved {formatPeso(goal.saved)} / {formatPeso(goal.target)}
+                </Text>
 
-                <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 12 }}>
-                  <TouchableOpacity>
-                    <Text style={{ fontSize: 18, color: "#5856D6" }}>✏️</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity>
-                    <Text style={{ fontSize: 18, color: "#E74C3C" }}>🗑️</Text>
-                  </TouchableOpacity>
+                <View style={[styles.track, { backgroundColor: theme.border }]}>
+                  <Animated.View
+                    style={[
+                      styles.fill,
+                      { width: widthInterpolated, backgroundColor: accentColor },
+                    ]}
+                  />
                 </View>
               </View>
             );
           })}
         </View>
-        
+
+        {/* Add New Goal CTA */}
+        <TouchableOpacity
+          onPress={() => router.push("/addGoals")}
+          activeOpacity={0.86}
+          style={[styles.ctaButton, { backgroundColor: theme.accent }]}
+        >
+          <Text style={[styles.ctaText, { color: theme.accentInk }]}>+ ADD NEW GOAL</Text>
+        </TouchableOpacity>
       </ScrollView>
 
-      <NavBar onAddPress={() => console.log("Add pressed")} />
-    </View>
+      <NavBar />
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  scroll: { flex: 1 },
+  content: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 118,
+  },
+  header: {
+    marginBottom: 20,
+  },
+  eyebrow: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    marginBottom: 4,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    marginBottom: 6,
+  },
+  subtitle: {
+    fontSize: 13.5,
+  },
+  list: {
+    gap: 14,
+    marginBottom: 20,
+  },
+  goalCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 20,
+  },
+  goalTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  goalTag: {
+    fontFamily: Fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    fontWeight: "600",
+  },
+  goalPercent: {
+    fontFamily: Fonts.mono,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  goalName: {
+    fontSize: 20,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+    marginBottom: 6,
+  },
+  goalSaved: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    marginBottom: 14,
+  },
+  track: {
+    height: 10,
+    borderRadius: 5,
+    overflow: "hidden",
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 5,
+  },
+  ctaButton: {
+    borderRadius: 999,
+    paddingVertical: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12.5,
+    fontWeight: "700",
+    letterSpacing: 1.6,
+  },
+});
